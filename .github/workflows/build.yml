@@ -76,6 +76,8 @@ jobs:
       - name: Qt libraries (bundled into the Linux builds)
         if: runner.os == 'Linux'
         run: |
+          # the runner image's Microsoft apt repo answers 403; we don't need it
+          sudo grep -l packages.microsoft.com /etc/apt/sources.list.d/* 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 \
