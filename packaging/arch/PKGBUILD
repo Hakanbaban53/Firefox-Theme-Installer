@@ -13,7 +13,7 @@ pkgdesc="Install, preview and remove userChrome.css themes for Firefox"
 arch=('any')
 url="https://github.com/Hakanbaban53/Firefox-Theme-Installer"
 license=('MIT')
-depends=('python' 'pyside6' 'python-requests')
+depends=('python' 'pyside6' 'qt6-svg' 'python-requests')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 optdepends=('firefox: the browser the themes are for'
             'polkit: admin rights for the Custom Script Loader (pkexec)')

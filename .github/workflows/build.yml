@@ -110,7 +110,7 @@ jobs:
       - name: Packages
         run: |
           pacman -Syu --noconfirm --needed git python python-build python-installer python-setuptools \
-            python-wheel pyside6 python-requests namcap
+            python-wheel pyside6 qt6-svg python-requests namcap
       - uses: actions/checkout@v7
       - name: Source release and wheel
         run: python tools/build.py python
