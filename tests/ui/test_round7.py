@@ -92,6 +92,7 @@ def test_page_change_never_shows_two_pages(env):
     win.show_page("settings")
     anim = stack._anim
     assert anim is not None and stack._overlay is not None
+    anim.pause()  # step the clock by hand; on a slow runner the real one would finish the slide mid-loop
     for ms in (0, 60, 120, 170, 200, 260):
         anim.setCurrentTime(ms)
         qapp.processEvents()
