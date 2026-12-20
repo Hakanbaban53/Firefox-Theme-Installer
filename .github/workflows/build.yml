@@ -23,6 +23,7 @@ on:
 permissions:
   contents: read
 
+# UTF-8 for every Python step (Windows runners default to cp1252)
 env:
   PYTHONUTF8: "1"
 
@@ -138,6 +139,8 @@ jobs:
           name: release-arch
           path: dist/release/
           if-no-files-found: error
+          # upload-artifact skips dot files by default, and .SRCINFO is one
+          include-hidden-files: true
 
   release:
     if: startsWith(github.ref, 'refs/tags/') && !cancelled() && needs.build.result == 'success' && (needs.arch.result == 'success' || needs.arch.result == 'skipped')
@@ -157,9 +160,14 @@ jobs:
         run: |
           # release files can't sit in folders: give the AUR files a prefix
           if [ -d dist/release/aur ]; then
-            mv dist/release/aur/PKGBUILD dist/release/aur-PKGBUILD
-            mv dist/release/aur/.SRCINFO dist/release/aur-SRCINFO
-            rmdir dist/release/aur
+            for f in PKGBUILD .SRCINFO; do
+              if [ -f "dist/release/aur/$f" ]; then
+                mv "dist/release/aur/$f" "dist/release/aur-${f#.}"
+              else
+                echo "::warning::AUR $f missing from the Arch build"
+              fi
+            done
+            rm -rf dist/release/aur
           fi
           python tools/build.py checksums
           {
