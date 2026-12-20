@@ -37,6 +37,19 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+# Windows consoles default to a legacy code page (cp1252 on GitHub's runners),
+# so printing or reading text with characters like "İ" fails. Re-run in
+# Python's UTF-8 mode, which makes stdout, open() and read_text() use UTF-8,
+# and pass it on to Nuitka and the other tools started from here.
+if not sys.flags.utf8_mode:
+    os.environ["PYTHONUTF8"] = "1"
+    if __name__ == "__main__":
+        sys.exit(subprocess.call([sys.executable, "-X", "utf8", *sys.argv]))
+os.environ["PYTHONIOENCODING"] = "utf-8"
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parents[1]
 PKG = ROOT / "src" / "firefox_theme_installer"
 PACKAGING = ROOT / "packaging"
