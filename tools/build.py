@@ -107,12 +107,39 @@ NO_DLLS = ["*qpdf*", "*Qt6Pdf*", "*Qt6EglF*", "*qeglfs*", "*qlinuxfb*", "*qminim
 QT_LANGS = ["tr", "zh_CN"]  # Qt's own texts (menus, file dialogs) for the app's languages
 
 
-def nuitka_args(mode: str, out: Path) -> list:
+def qt_translation_files() -> list:
+    """Qt's own qtbase_<lang>.qm files for QT_LANGS.
+
+    The folder differs per wheel (PySide6/Qt/translations on Linux and macOS,
+    PySide6/translations on Windows), so ask Qt where it is and fall back to
+    both known places. A missing file is skipped with a warning: the app then
+    shows Qt's own texts in English, which is not worth failing a release for.
+    """
     import PySide6
 
+    base = Path(PySide6.__file__).parent
+    folders = []
+    try:
+        from PySide6.QtCore import QLibraryInfo
+
+        folders.append(Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)))
+    except Exception:  # noqa: BLE001 - only a hint, the fallbacks follow
+        pass
+    folders += [base / "Qt" / "translations", base / "translations"]
+    found = []
+    for lang in QT_LANGS:
+        name = f"qtbase_{lang}.qm"
+        path = next((f / name for f in folders if (f / name).is_file()), None)
+        if path is None:
+            print(f"warning: {name} not found in {', '.join(map(str, folders))}; skipped", flush=True)
+            continue
+        found.append((path, name))
+    return found
+
+
+def nuitka_args(mode: str, out: Path) -> list:
     v = version()
     nums = ".".join((re.findall(r"\d+", v) + ["0", "0", "0"])[:4])
-    qt_translations = Path(PySide6.__file__).parent / "Qt" / "translations"
     args = [
         sys.executable, "-m", "nuitka", f"--mode={mode}",
         "--enable-plugin=pyside6",
@@ -121,8 +148,8 @@ def nuitka_args(mode: str, out: Path) -> list:
         "--nofollow-import-to=cryptography", "--nofollow-import-to=OpenSSL",
         f"--noinclude-qt-plugins={','.join(NO_QT_PLUGINS)}",
         *(f"--noinclude-dlls={p}" for p in NO_DLLS),
-        *(f"--include-data-files={qt_translations / f'qtbase_{lang}.qm'}="
-          f"firefox_theme_installer/qt-translations/qtbase_{lang}.qm" for lang in QT_LANGS),
+        *(f"--include-data-files={path}=firefox_theme_installer/qt-translations/{name}"
+          for path, name in qt_translation_files()),
         f"--output-dir={out}", f"--output-filename={NAME}{EXE}",
         "--company-name=Hakan İSMAİL", "--product-name=Firefox Theme Installer",
         f"--file-version={nums}", f"--product-version={nums}",
