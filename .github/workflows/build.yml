@@ -33,7 +33,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       linux: ${{ steps.plan.outputs.linux }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: plan
         shell: bash
         run: |
@@ -66,8 +66,8 @@ jobs:
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -89,7 +89,7 @@ jobs:
       - name: Build installer and portable app (each started once to check it opens)
         run: python tools/build.py all
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.name }}
           path: dist/release/
@@ -109,7 +109,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git python python-build python-installer python-setuptools \
             python-wheel pyside6 python-requests namcap
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Source release and wheel
         run: python tools/build.py python
       - name: makepkg (as a normal user, it refuses root)
@@ -119,7 +119,7 @@ jobs:
           su builder -c "cd '$GITHUB_WORKSPACE' && python tools/build.py arch"
       - name: namcap (package lint, report only)
         run: namcap dist/release/*.pkg.tar.* || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-arch
           path: dist/release/
@@ -132,8 +132,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: dist/release
