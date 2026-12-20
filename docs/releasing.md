@@ -18,11 +18,11 @@
 
    | File | What it is |
    |---|---|
-   | `Firefox-Theme-Installer-<v>-Windows-Setup.exe` | Inno Setup installer (per user or for everyone) |
-   | `Firefox-Theme-Installer-<v>-Windows-Portable.zip` | one `.exe` + `portable-data/` folder |
+   | `Firefox-Theme-Installer-<v>-Windows-Setup.exe` | Inno Setup installer (per user or for everyone), installs the one `.exe` |
+   | `Firefox-Theme-Installer-<v>-Windows-Portable.zip` | the one `.exe` + `portable-data/` folder |
    | `Firefox-Theme-Installer-<v>-macOS-arm64.dmg` / `.zip` | the `.app`, as a disk image and zipped |
-   | `firefox-theme-installer_<v>_amd64.deb` | installs to `/opt`, adds a menu entry |
-   | `Firefox-Theme-Installer-<v>-Linux-x86_64.AppImage` | portable Linux build |
+   | `firefox-theme-installer_<v>_amd64.deb` | the one program as `/usr/bin/firefox-theme-installer`, plus a menu entry |
+   | `Firefox-Theme-Installer-<v>-Linux-x86_64-Portable.tar.gz` | the one program + `portable-data/` folder |
    | `firefox-theme-installer-<v>-1-any.pkg.tar.zst` | Arch package (uses the system's pyside6) |
    | `firefox_theme_installer-<v>.tar.gz`, `.whl` | Python source release and wheel |
    | `aur-PKGBUILD`, `aur-SRCINFO` | ready for the AUR, checksum filled in |
@@ -47,15 +47,46 @@ git add PKGBUILD .SRCINFO && git commit -m "3.1.0" && git push
 The PKGBUILD downloads the source release from the `V<version>` tag, so it only
 works for tags in that form (not `VL...`).
 
+## How the builds work
+
+[Nuitka](https://nuitka.net) turns the Python code into C and compiles it,
+then packs the program, Python and the Qt parts the app uses into **one
+file** (`--mode=onefile`). On macOS it makes one `.app` bundle instead
+(`--mode=app-dist`), which Finder already shows as a single item. Every
+download for a system carries that same program; the installers only add
+the menu entry, shortcuts and an uninstaller.
+
+The single file unpacks itself on its first start into the user's cache,
+`<cache>/Firefox Theme Installer/app-<version>` (`~/.cache` on Linux,
+`%LOCALAPPDATA%` on Windows), and later starts reuse that folder, checking
+each file against the build. After an update the app deletes the folders of
+older versions; the Windows uninstaller deletes them too.
+
+The Arch package is the exception: it runs on the system's Python and
+`pyside6` packages, which is what Arch users expect and keeps it a few
+hundred KB.
+
+Settings in `tools/build.py`: `NO_QT_PLUGINS` / `NO_DLLS` leave out Qt parts
+the app never loads (Nuitka then warns that those files are missing, which is
+expected), `QT_LANGS` picks which of Qt's own translations go in.
+
 ## Building locally
 
 `python tools/build.py all` builds what the workflow builds for the system you
-are on, into `dist/release/`. `python tools/build.py arch` needs `makepkg`
-(on Arch, as a normal user). Off Arch, `--nodeps` skips the dependency check.
+are on, into `dist/release/`. It needs `requirements-dev.txt` and a C
+compiler: gcc or clang on Linux, Xcode's command line tools on macOS, Visual
+Studio's C++ build tools on Windows (Nuitka can also download MinGW for you).
+The first build takes a few minutes. `python tools/build.py program smoke`
+only compiles the program and starts it once.
+
+`python tools/build.py arch` needs `makepkg` (on Arch, as a normal user). Off
+Arch, `--nodeps` skips the dependency check.
 
 ## Not signed
 
 The Windows and macOS builds are not code-signed, so SmartScreen and
-Gatekeeper ask before the first start (macOS: right-click > Open). Signing
+Gatekeeper ask before the first start (macOS: right-click > Open). Some
+antivirus programs are wary of unsigned single-file programs in general;
+signing is the real fix for that too. Signing
 needs a paid certificate (Windows) and an Apple Developer account (macOS);
 both can be added to `tools/build.py` later.

@@ -1,13 +1,14 @@
 ﻿; Inno Setup script for the Windows installer. Built by tools/build.py:
-;   iscc /DAppVersion=3.0.0 /DSourceDir=dist\onedir\Firefox-Theme-Installer
+;   iscc /DAppVersion=3.0.0 /DAppExePath=dist\nuitka-onefile\Firefox-Theme-Installer.exe
 ;        /DOutputDir=dist\release /DOutputName=Firefox-Theme-Installer-3.0.0-Windows-Setup
 ;        packaging\windows\installer.iss
+; The app is one .exe (Nuitka onefile), so that is all it installs.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#ifndef SourceDir
-  #define SourceDir "..\..\dist\onedir\Firefox-Theme-Installer"
+#ifndef AppExePath
+  #define AppExePath "..\..\dist\nuitka-onefile\Firefox-Theme-Installer.exe"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist\release"
@@ -52,7 +53,7 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#AppExePath}"; DestDir: "{app}"; DestName: "{#AppExe}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -60,6 +61,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+
+[UninstallDelete]
+; the copy the .exe unpacks itself to on first start (one folder per version)
+Type: filesandordirs; Name: "{localappdata}\Firefox Theme Installer\app-*"
 
 ; Settings and downloads in %LOCALAPPDATA%\Firefox Theme Installer are kept on
 ; uninstall, so a reinstall keeps the language and the theme list.

@@ -2,4 +2,8 @@
 pytest>=8
 pytest-cov>=5
 ruff>=0.6
-pyinstaller>=6.5
+# release builds (tools/build.py)
+nuitka>=4.4
+zstandard>=0.22  # compresses the single-file program
+ordered-set>=4.1
+patchelf>=0.17; sys_platform == "linux"

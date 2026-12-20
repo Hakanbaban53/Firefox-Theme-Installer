@@ -59,26 +59,20 @@ def detect_os(system: str | None = None) -> str:
     return "linux"
 
 
-def portable_dir(env: Mapping[str, str], executable: str, frozen: bool) -> Path | None:
+def portable_dir(env: Mapping[str, str], app_folder: Path | None) -> Path | None:
     """Folder for settings and downloads when the app runs in portable mode.
 
-    FTI_DATA_DIR always wins. A built app (not a source checkout) is portable
-    when a folder named "portable-data" sits next to it: next to the .exe, the
-    AppImage file, or the .app bundle. The Windows portable zip ships that
-    folder, so unzipping it anywhere (a USB stick) keeps everything together.
+    FTI_DATA_DIR always wins. A built app (not a source checkout or a pip
+    install) is portable when a folder named "portable-data" sits in
+    app_folder: the folder holding the single-file program, or holding the
+    .app bundle on macOS. The Windows portable zip ships that folder, so
+    unzipping it anywhere (a USB stick) keeps everything together.
     """
     if env.get("FTI_DATA_DIR"):
         return Path(env["FTI_DATA_DIR"])
-    if not frozen:
+    if app_folder is None:
         return None
-    exe = Path(executable)
-    if env.get("APPIMAGE"):
-        base = Path(env["APPIMAGE"]).parent
-    elif len(exe.parents) > 3 and exe.parents[1].name == "Contents" and exe.parents[2].suffix == ".app":
-        base = exe.parents[3]  # Foo.app/Contents/MacOS/foo -> folder holding Foo.app
-    else:
-        base = exe.parent
-    folder = base / PORTABLE_DIR_NAME
+    folder = Path(app_folder) / PORTABLE_DIR_NAME
     return folder if folder.is_dir() else None
 
 

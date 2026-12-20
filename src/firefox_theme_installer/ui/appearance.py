@@ -5,11 +5,12 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QLibraryInfo, QObject, Qt, QTranslator
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QComboBox, QMenu, QStyledItemDelegate, QWidget
 
-from .. import ASSETS_DIR
+from .. import ASSETS_DIR, PACKAGE_DIR
 from . import style
 from .style import palette, stylesheet
 
 _qt_translator: QTranslator | None = None
+QT_TRANSLATIONS_DIR = "qt-translations"  # tools/build.py copies qtbase_<lang>.qm here
 
 
 def set_qt_language(app, lang: str) -> bool:
@@ -21,10 +22,13 @@ def set_qt_language(app, lang: str) -> bool:
     if lang == "en":
         return True
     translator = QTranslator(app)
-    if translator.load(f"qtbase_{lang}", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
-        app.installTranslator(translator)
-        _qt_translator = translator
-        return True
+    # Qt's own folder when running from source or a pip install; the built app
+    # carries just the files for its languages next to its other data.
+    for folder in (QLibraryInfo.path(QLibraryInfo.TranslationsPath), str(PACKAGE_DIR / QT_TRANSLATIONS_DIR)):
+        if translator.load(f"qtbase_{lang}", folder):
+            app.installTranslator(translator)
+            _qt_translator = translator
+            return True
     return False
 
 

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QMainWindow, QWidget
 
 from .. import APP_NAME, ASSETS_DIR, __version__
+from ..core.cache import remove_old_runtimes
 from ..core.i18n import LANGUAGES, Translator
 from ..core.logs import setup_logging
 from ..core.platform import get_platform, portable_dir
@@ -180,9 +182,26 @@ class MainWindow(QMainWindow):
             event.ignore()
 
 
+def built_app_folder() -> Path | None:
+    """Where the user keeps the built app: the folder holding the single-file
+    program (not the cache it unpacks to), or the .app bundle on macOS.
+    None when running from source or a pip install."""
+    compiled = globals().get("__compiled__")  # set by Nuitka in compiled modules
+    if compiled is None or not getattr(compiled, "standalone", False):
+        return None
+    return Path(compiled.containing_dir)
+
+
+def unpacked_runtime() -> Path | None:
+    """Folder the single-file build unpacked itself to, or None."""
+    compiled = globals().get("__compiled__")
+    if compiled is None or not getattr(compiled, "onefile", False):
+        return None
+    return Path(sys.executable).parent
+
+
 def build_context() -> AppContext:
-    frozen = bool(getattr(sys, "frozen", False))  # set by PyInstaller builds
-    platform = get_platform(data_dir=portable_dir(os.environ, sys.executable, frozen))
+    platform = get_platform(data_dir=portable_dir(os.environ, built_app_folder()))
     setup_logging(platform.cache_dir, __version__)
     settings = Settings(platform.settings_file)
     return AppContext(platform=platform, settings=settings, tr=Translator(settings.language()))
@@ -199,6 +218,9 @@ def run(argv=None, import_path: str | None = None, smoke_test: bool = False) -> 
     set_qt_language(app, ctx.tr.lang)
     window = MainWindow(ctx)
     window.show()
+    runtime = unpacked_runtime()
+    if runtime is not None:  # tidy up what older versions unpacked
+        ctx.run(lambda report: remove_old_runtimes(runtime), light=True)
     if import_path:  # "Open with" on a theme zip, or a path on the command line
         QTimer.singleShot(0, lambda: window.pages["home"].import_file(import_path))
     if smoke_test:  # CI: the built binary starts, draws its window and quits cleanly

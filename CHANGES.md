@@ -167,7 +167,7 @@ Fixes found along the way
 
 - Every system now gets an installer and a portable build: Windows Setup.exe
   (Inno Setup) and a portable zip, macOS dmg and zipped app, Linux .deb and
-  AppImage. Arch Linux gets a package built with makepkg from the source
+  portable tar.gz. Arch Linux gets a package built with makepkg from the source
   release, plus a ready AUR PKGBUILD and .SRCINFO.
 - Portable mode: a `portable-data` folder next to the app keeps settings and
   downloads there. The Windows portable zip ships with it.
@@ -175,9 +175,17 @@ Fixes found along the way
   once before packaging it. The release workflow attaches everything plus
   `SHA256SUMS.txt` and a "which file do I need" table, and stops if the tag
   doesn't match the app version.
+- One program file instead of a folder: the builds are compiled with Nuitka
+  (`--mode=onefile`; one `.app` on macOS), and the installers and portable
+  downloads all carry that one file. The Windows installer installs just the
+  `.exe`, the .deb just `/usr/bin/firefox-theme-installer`. The program
+  unpacks itself once per version into the user's cache and reuses it, and
+  removes older versions' copies after an update. PyInstaller and the
+  AppImage are gone.
 - The builds leave out the Qt parts the app never loads (QML, Quick, PDF,
-  virtual keyboard, embedded-screen plugins, most Qt translations): the Linux
-  folder build went from about 195 MB to 154 MB.
+  embedded-screen and printing plugins, most Qt translations). On Linux the
+  program is 37 MB (the PyInstaller one-file build was 63 MB, the folder
+  build 154 MB) and starts as fast as the folder build did.
 - Qt's own texts (copy/paste menus, file dialogs) now follow the app language.
 - Windows .exe files carry version details, and the macOS app offers itself
   in "Open With" for zip files.

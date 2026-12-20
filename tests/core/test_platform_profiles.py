@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from firefox_theme_installer.core.platform import detect_os, find_firefox_executable, get_platform
 from firefox_theme_installer.core.profiles import all_profiles, default_profile, find_default_profile, read_profiles
 
@@ -126,25 +128,24 @@ def test_all_profiles_lists_every_data_dir(tmp_path):
 def test_portable_folder_next_to_the_app(tmp_path):
     from firefox_theme_installer.core.platform import PORTABLE_DIR_NAME, portable_dir
 
-    exe = tmp_path / "Firefox-Theme-Installer.exe"
-    assert portable_dir({}, str(exe), frozen=True) is None  # no folder: normal install
+    assert portable_dir({}, tmp_path) is None  # no folder: normal install
     (tmp_path / PORTABLE_DIR_NAME).mkdir()
-    assert portable_dir({}, str(exe), frozen=True) == tmp_path / PORTABLE_DIR_NAME
-    assert portable_dir({}, str(exe), frozen=False) is None  # a source checkout never is
+    assert portable_dir({}, tmp_path) == tmp_path / PORTABLE_DIR_NAME
+    assert portable_dir({}, None) is None  # a source checkout never is
+    assert portable_dir({"FTI_DATA_DIR": str(tmp_path / "x")}, None) == tmp_path / "x"
 
-    # AppImage: next to the .AppImage file, not the mounted squashfs
-    images = tmp_path / "apps"
-    (images / PORTABLE_DIR_NAME).mkdir(parents=True)
-    env = {"APPIMAGE": str(images / "Firefox-Theme-Installer.AppImage")}
-    assert portable_dir(env, "/tmp/.mount_x/usr/bin/app", frozen=True) == images / PORTABLE_DIR_NAME
 
-    # macOS: next to the .app bundle
-    mac = tmp_path / "mac"
-    (mac / PORTABLE_DIR_NAME).mkdir(parents=True)
-    bundle_exe = mac / "Firefox Theme Installer.app" / "Contents" / "MacOS" / "Firefox-Theme-Installer"
-    assert portable_dir({}, str(bundle_exe), frozen=True) == mac / PORTABLE_DIR_NAME
+def test_built_app_folder_is_where_the_program_sits(monkeypatch, tmp_path):
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
 
-    assert portable_dir({"FTI_DATA_DIR": str(tmp_path / "x")}, str(exe), frozen=False) == tmp_path / "x"
+    from firefox_theme_installer.ui import app
+
+    assert app.built_app_folder() is None  # from source
+    monkeypatch.setitem(vars(app), "__compiled__", SimpleNamespace(standalone=True, containing_dir=str(tmp_path)))
+    assert app.built_app_folder() == tmp_path
+    monkeypatch.setitem(vars(app), "__compiled__", SimpleNamespace(standalone=False, containing_dir=str(tmp_path)))
+    assert app.built_app_folder() is None  # pip install compiled in place: not a bundle
 
 
 def test_data_dir_moves_every_app_folder(tmp_path):

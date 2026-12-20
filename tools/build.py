@@ -1,19 +1,25 @@
 """Build the release files for the system this runs on.
 
     python tools/build.py all          everything for this OS (what CI runs)
-    python tools/build.py appimage     one target; several can be listed
+    python tools/build.py deb          one target; several can be listed
     python tools/build.py --list       show the targets
 
-What each OS gets (two ways to run it on each):
+The app is compiled with Nuitka into one program file (on macOS one .app
+bundle), so nothing sits next to it. On its first start the program unpacks
+itself into the user's cache (<cache>/Firefox Theme Installer/app-<version>)
+and later starts reuse that copy. The installers and the portable downloads
+carry the same program:
 
-    Linux    .deb (installs to /opt, adds a menu entry)   + AppImage (portable)
-             Arch package (built with makepkg from the source release)
-    Windows  Setup.exe (Inno Setup installer)              + portable zip
+    Linux    .deb (puts the one program in /usr/bin, adds a menu entry)
+             + portable tar.gz (the program + a portable-data folder)
+             Arch package (built with makepkg from the source release; uses
+             the system's Python and PySide6, so it stays small)
+    Windows  Setup.exe (Inno Setup, installs the one .exe) + portable zip
     macOS    .dmg (drag to Applications)                   + zipped .app
 
-Release files land in dist/release/. Needs: requirements-dev.txt, plus
-appimagetool (downloaded if missing), dpkg-deb, makepkg, Inno Setup's iscc
-or hdiutil depending on the target.
+Release files land in dist/release/. Needs: requirements-dev.txt (Nuitka) and
+a C compiler (gcc or clang; MSVC on Windows), plus dpkg-deb, makepkg, Inno
+Setup's iscc or hdiutil depending on the target.
 """
 
 from __future__ import annotations
@@ -22,12 +28,12 @@ import argparse
 import hashlib
 import os
 import platform
+import plistlib
 import re
 import shutil
-import stat
 import subprocess
 import sys
-import urllib.request
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -38,10 +44,12 @@ DIST = ROOT / "dist"
 RELEASE = DIST / "release"
 BUILD = ROOT / "build"
 
-NAME = "Firefox-Theme-Installer"  # PyInstaller output name
+NAME = "Firefox-Theme-Installer"  # program file name
 APP_ID = "firefox-theme-installer"  # command, desktop file and icon name
 METAINFO = "io.github.hakanbaban53.FirefoxThemeInstaller.metainfo.xml"
-APPIMAGETOOL_URL = "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-{arch}.AppImage"
+MAC_APP = "Firefox Theme Installer.app"
+BUNDLE_ID = "io.github.hakanbaban53.FirefoxThemeInstaller"
+EXE = ".exe" if sys.platform == "win32" else ""
 # system libraries Qt's X11/Wayland plugins load (the rest is bundled)
 DEB_DEPENDS = ", ".join([
     "libegl1", "libgl1", "libfontconfig1", "libdbus-1-3", "libxkbcommon0", "libxkbcommon-x11-0",
@@ -76,41 +84,119 @@ def release_path(name: str) -> Path:
     return RELEASE / name
 
 
-# PyInstaller ---------------------------------------------------------------------
-def pyinstaller(mode: str) -> Path:
-    """Build once per mode and reuse it for every target that needs it."""
-    out = DIST / mode
-    target = out / (NAME + (".exe" if sys.platform == "win32" else "")) if mode == "onefile" else out / NAME
+# Nuitka ----------------------------------------------------------------------------
+# Qt parts the app never loads. The PySide6 plugin picks Qt's "sensible" plugins;
+# these are for embedded screens, printing, network TLS and PDF thumbnails.
+NO_QT_PLUGINS = ["egldeviceintegrations", "printsupport", "tls"]
+# Nuitka then warns that these "expected" files are missing; that is this list working.
+NO_DLLS = ["*qpdf*", "*Qt6Pdf*", "*Qt6EglF*", "*qeglfs*", "*qlinuxfb*", "*qminimalegl*", "*qvnc*",
+           "*qvkkhrdisplay*", "*qtga*", "*qwbmp*"]
+QT_LANGS = ["tr", "zh_CN"]  # Qt's own texts (menus, file dialogs) for the app's languages
+
+
+def nuitka_args(mode: str, out: Path) -> list:
+    import PySide6
+
+    v = version()
+    nums = ".".join((re.findall(r"\d+", v) + ["0", "0", "0"])[:4])
+    qt_translations = Path(PySide6.__file__).parent / "Qt" / "translations"
+    args = [
+        sys.executable, "-m", "nuitka", f"--mode={mode}",
+        "--enable-plugin=pyside6",
+        "--include-package-data=firefox_theme_installer",
+        # optional extras of urllib3 that requests doesn't need
+        "--nofollow-import-to=cryptography", "--nofollow-import-to=OpenSSL",
+        f"--noinclude-qt-plugins={','.join(NO_QT_PLUGINS)}",
+        *(f"--noinclude-dlls={p}" for p in NO_DLLS),
+        *(f"--include-data-files={qt_translations / f'qtbase_{lang}.qm'}="
+          f"firefox_theme_installer/qt-translations/qtbase_{lang}.qm" for lang in QT_LANGS),
+        f"--output-dir={out}", f"--output-filename={NAME}{EXE}",
+        "--company-name=Hakan İSMAİL", "--product-name=Firefox Theme Installer",
+        f"--file-version={nums}", f"--product-version={nums}",
+        "--file-description=Firefox Theme Installer", "--copyright=MIT License, Hakan İSMAİL",
+        "--assume-yes-for-downloads", f"--report={out / 'nuitka-report.xml'}",
+    ]
+    if mode == "onefile":
+        # unpack once per version into the user's cache and reuse it (fast later starts);
+        # the app removes the folders of older versions itself
+        args.append("--onefile-tempdir-spec={CACHE_DIR}/Firefox Theme Installer/app-" + v)
+    if sys.platform == "win32":
+        args += ["--windows-console-mode=disable", f"--windows-icon-from-ico={PKG / 'assets' / 'app-icon.ico'}"]
+    if sys.platform == "darwin":
+        args += [f"--macos-app-icon={PKG / 'assets' / 'app-icon.icns'}", "--macos-app-name=Firefox Theme Installer",
+                 f"--macos-app-version={v}", "--macos-app-mode=gui", "--macos-app-macos-min-version=11.0",
+                 f"--macos-signed-app-name={BUNDLE_ID}"]
+    return [*args, ROOT / "run.py"]
+
+
+def nuitka(mode: str) -> Path:
+    """Build once per mode and reuse it for every target that needs it.
+
+    onefile: one program file (Linux, Windows). app-dist: the .app bundle (macOS)."""
+    out = DIST / f"nuitka-{mode}"
+    target = out / (MAC_APP if mode == "app-dist" else NAME + EXE)
     if target.exists():
         return target
-    env = dict(os.environ, FTI_BUNDLE=mode)
-    run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
-         "--distpath", out, "--workpath", BUILD / f"pyinstaller-{mode}",
-         PACKAGING / "pyinstaller.spec"], env=env)
+    fresh(out)
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))  # run.py adds src/ at run time; Nuitka needs it now
+    run(nuitka_args(mode, out), env=env)
+    for work in out.glob("*.build"):  # Nuitka's C sources (--remove-output breaks --report)
+        shutil.rmtree(work)
+    for work in [*out.glob("*.onefile-build"), *(out.glob("*.dist") if mode == "onefile" else [])]:
+        shutil.rmtree(work)
+    if mode == "app-dist":
+        built = next(out.glob("*.app"))
+        built.rename(target)
+        finish_mac_app(target)
     return target
 
 
-def mac_app() -> Path:
-    pyinstaller("onedir")
-    return DIST / "onedir" / "Firefox Theme Installer.app"
+def finish_mac_app(app: Path) -> None:
+    """Info.plist entries Nuitka has no option for, then sign again (ad hoc)
+    because editing the plist breaks the signature Apple Silicon requires."""
+    plist_file = app / "Contents" / "Info.plist"
+    with plist_file.open("rb") as f:
+        info = plistlib.load(f)
+    info.update({
+        "CFBundleIdentifier": BUNDLE_ID,
+        "CFBundleShortVersionString": version(),
+        "NSHighResolutionCapable": True,
+        # lets "Open With" offer the app for theme zips
+        "CFBundleDocumentTypes": [{
+            "CFBundleTypeName": "Theme package",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["public.zip-archive"],
+        }],
+    })
+    with plist_file.open("wb") as f:
+        plistlib.dump(info, f)
+    run(["codesign", "--force", "--deep", "--sign", "-", app])
+
+
+def program() -> Path:
+    """The built program for this OS (the file inside the .app on macOS)."""
+    if sys.platform == "darwin":
+        app = nuitka("app-dist")
+        with (app / "Contents" / "Info.plist").open("rb") as f:
+            return app / "Contents" / "MacOS" / plistlib.load(f)["CFBundleExecutable"]
+    return nuitka("onefile")
 
 
 def smoke() -> None:
-    """Start each built app once with --smoke-test; it must quit with code 0."""
+    """Start the built app once with --smoke-test; it must quit with code 0.
+    The first start of the single-file program also unpacks it, so this runs
+    it twice and prints both times."""
+    import time
+
+    exe = program()
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen", FTI_DATA_DIR=str(BUILD / "smoke-data"))
-    exes = []
-    if (DIST / "onedir" / NAME).is_dir():
-        exe = DIST / "onedir" / NAME / (NAME + (".exe" if sys.platform == "win32" else ""))
-        exes.append(exe)
-    onefile = DIST / "onefile" / (NAME + (".exe" if sys.platform == "win32" else ""))
-    if onefile.exists():
-        exes.append(onefile)
-    if not exes:
-        sys.exit("Nothing built yet to smoke-test.")
-    for exe in exes:
+    for attempt in ("first start", "second start"):
+        began = time.monotonic()
         # a windowed .exe has no console, so wait on the process itself
-        proc = subprocess.run([str(exe), "--smoke-test"], env=env, timeout=120, check=False)
-        print(f"smoke test {exe.name}: exit {proc.returncode}", flush=True)
+        proc = subprocess.run([str(exe), "--smoke-test"], env=env, timeout=300, check=False)
+        took = time.monotonic() - began - 1.5  # the smoke test keeps the window open 1.5 s
+        print(f"smoke test {exe.name} ({attempt}): exit {proc.returncode}, started in {took:.1f} s", flush=True)
         if proc.returncode != 0:
             sys.exit(f"{exe} did not start cleanly")
 
@@ -130,53 +216,25 @@ def install_desktop_files(root: Path, usr: Path) -> None:
     shutil.copy(linux / METAINFO, usr / "share" / "metainfo")
 
 
-def appimage() -> Path:
-    app = pyinstaller("onedir")
-    appdir = fresh(BUILD / "AppDir")
-    usr = appdir / "usr"
-    shutil.copytree(app, usr / "lib" / APP_ID)
-    install_desktop_files(appdir, usr)
-    shutil.copy(PACKAGING / "linux" / f"{APP_ID}.desktop", appdir)
-    shutil.copy(PKG / "assets" / "app-icon.png", appdir / f"{APP_ID}.png")
-    shutil.copy(PKG / "assets" / "app-icon.png", appdir / ".DirIcon")
-    apprun = appdir / "AppRun"
-    apprun.write_text(
-        "#!/bin/sh\n"
-        'HERE="$(dirname "$(readlink -f "$0")")"\n'
-        f'exec "$HERE/usr/lib/{APP_ID}/{NAME}" "$@"\n'
-    )
-    apprun.chmod(0o755)
-    tool = appimagetool()
-    out = release_path(f"{NAME}-{version()}-Linux-{machine()}.AppImage")
-    env = dict(os.environ, ARCH=machine(), APPIMAGE_EXTRACT_AND_RUN="1")  # works without FUSE (CI, containers)
-    run([tool, "--no-appstream", appdir, out], env=env)
+def linux_portable() -> Path:
+    """The program and a portable-data folder in a tar.gz (keeps the program
+    executable, which a bare download wouldn't)."""
+    exe = nuitka("onefile")
+    out = release_path(f"{NAME}-{version()}-Linux-{machine()}-Portable.tar.gz")
+    folder = f"{NAME}-{version()}"
+    with tarfile.open(out, "w:gz") as tf:
+        tf.add(exe, f"{folder}/{NAME}")
+        tf.add(PACKAGING / "linux" / "portable-data-README.txt", f"{folder}/portable-data/README.txt")
+        tf.add(ROOT / "LICENSE", f"{folder}/LICENSE")
     return out
 
 
-def appimagetool() -> Path:
-    if os.environ.get("APPIMAGETOOL"):
-        return Path(os.environ["APPIMAGETOOL"])
-    found = shutil.which("appimagetool")
-    if found:
-        return Path(found)
-    tool = BUILD / "tools" / f"appimagetool-{machine()}.AppImage"
-    if not tool.exists():
-        tool.parent.mkdir(parents=True, exist_ok=True)
-        url = APPIMAGETOOL_URL.format(arch=machine())
-        print("downloading", url, flush=True)
-        urllib.request.urlretrieve(url, tool)  # noqa: S310 (fixed https URL)
-        tool.chmod(tool.stat().st_mode | stat.S_IEXEC)
-    return tool
-
-
 def deb() -> Path:
-    app = pyinstaller("onedir")
+    exe = nuitka("onefile")
     root = fresh(BUILD / "deb")
-    opt = root / "opt" / APP_ID
-    shutil.copytree(app, opt)
     usr = root / "usr"
     (usr / "bin").mkdir(parents=True)
-    (usr / "bin" / APP_ID).symlink_to(f"/opt/{APP_ID}/{NAME}")
+    shutil.copy(exe, usr / "bin" / APP_ID)
     install_desktop_files(root, usr)
     doc = usr / "share" / "doc" / APP_ID
     doc.mkdir(parents=True)
@@ -184,7 +242,7 @@ def deb() -> Path:
     for path in root.rglob("*"):  # dpkg wants plain 755/644 permissions
         if path.is_symlink():
             continue
-        executable = path.is_dir() or os.access(path, os.X_OK) or path.name == NAME
+        executable = path.is_dir() or path.parent.name == "bin"
         path.chmod(0o755 if executable else 0o644)
     size_kb = sum(p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink()) // 1024
     debian = root / "DEBIAN"
@@ -254,16 +312,16 @@ def iscc() -> str:
 
 
 def windows_setup() -> Path:
-    app = pyinstaller("onedir")
+    exe = nuitka("onefile")
     name = f"{NAME}-{version()}-Windows-Setup"
     RELEASE.mkdir(parents=True, exist_ok=True)
-    run([iscc(), f"/DAppVersion={version()}", f"/DSourceDir={app}", f"/DOutputDir={RELEASE}",
+    run([iscc(), f"/DAppVersion={version()}", f"/DAppExePath={exe}", f"/DOutputDir={RELEASE}",
          f"/DOutputName={name}", PACKAGING / "windows" / "installer.iss"])
     return RELEASE / f"{name}.exe"
 
 
 def windows_portable() -> Path:
-    exe = pyinstaller("onefile")
+    exe = nuitka("onefile")
     out = release_path(f"{NAME}-{version()}-Windows-Portable.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         folder = f"{NAME}-{version()}"
@@ -275,7 +333,7 @@ def windows_portable() -> Path:
 
 # macOS -----------------------------------------------------------------------------
 def macos_dmg() -> Path:
-    app = mac_app()
+    app = nuitka("app-dist")
     stage = fresh(BUILD / "dmg")
     shutil.copytree(app, stage / app.name, symlinks=True)
     (stage / "Applications").symlink_to("/Applications")
@@ -288,7 +346,7 @@ def macos_dmg() -> Path:
 
 
 def macos_zip() -> Path:
-    app = mac_app()
+    app = nuitka("app-dist")
     out = release_path(f"{NAME}-{version()}-macOS-{platform.machine()}.zip")
     run(["ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", app, out])
     return out
@@ -305,11 +363,10 @@ def checksums() -> Path:
 
 
 TARGETS = {
-    "onedir": lambda a: pyinstaller("onedir"),
-    "onefile": lambda a: pyinstaller("onefile"),
+    "program": lambda a: program(),
     "smoke": lambda a: smoke(),
-    "appimage": lambda a: appimage(),
     "deb": lambda a: deb(),
+    "linux-portable": lambda a: linux_portable(),
     "python": lambda a: python_dists(),
     "arch": lambda a: arch(nodeps=a.nodeps),
     "windows-setup": lambda a: windows_setup(),
@@ -319,9 +376,9 @@ TARGETS = {
     "checksums": lambda a: checksums(),
 }
 ALL = {
-    "linux": ["onedir", "smoke", "deb", "appimage"],
-    "win32": ["onedir", "onefile", "smoke", "windows-setup", "windows-portable"],
-    "darwin": ["onedir", "smoke", "macos-dmg", "macos-zip"],
+    "linux": ["program", "smoke", "deb", "linux-portable"],
+    "win32": ["program", "smoke", "windows-setup", "windows-portable"],
+    "darwin": ["program", "smoke", "macos-dmg", "macos-zip"],
 }
 
 

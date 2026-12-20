@@ -2,9 +2,10 @@ name: Build and Release
 
 # Builds every download for Linux, Windows and macOS when a version tag is
 # pushed (or by hand from the Actions tab, without a release). Tests run first
-# through ci.yml. Each system gets an installer and a portable build:
+# through ci.yml. Nuitka compiles the app into one program file (one .app on
+# macOS), and each system gets an installer and a portable build of it:
 #
-#   Linux    .deb + AppImage, and an Arch package (+ AUR PKGBUILD/.SRCINFO)
+#   Linux    .deb + portable tar.gz, and an Arch package (+ AUR PKGBUILD/.SRCINFO)
 #   Windows  Setup.exe + portable zip
 #   macOS    .dmg + zipped .app (Apple Silicon)
 #
@@ -73,7 +74,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
 
-      - name: Qt libraries (bundled into the Linux builds)
+      - name: Qt libraries (the smoke test starts the Linux build)
         if: runner.os == 'Linux'
         run: |
           # the runner image's Microsoft apt repo answers 403; we don't need it
@@ -88,8 +89,16 @@ jobs:
 
       - run: pip install -r requirements-dev.txt
 
-      - name: Build installer and portable app (each started once to check it opens)
+      - name: Compile with Nuitka, package the installer and portable app (started once to check it opens)
         run: python tools/build.py all
+
+      - name: Nuitka report (what went into the build)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuitka-report-${{ matrix.name }}
+          path: dist/nuitka-*/nuitka-report.xml
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v7
         with:
@@ -160,9 +169,10 @@ jobs:
             echo "|---|---|---|"
             echo "| Windows | \`...-Windows-Setup.exe\` | \`...-Windows-Portable.zip\` (settings stay in its portable-data folder) |"
             echo "| macOS (Apple Silicon) | \`...-macOS-arm64.dmg\` | \`...-macOS-arm64.zip\` |"
-            echo "| Debian, Ubuntu, Mint | \`firefox-theme-installer_..._amd64.deb\` | \`...-Linux-x86_64.AppImage\` |"
-            echo "| Arch, Manjaro, EndeavourOS | \`firefox-theme-installer-...-any.pkg.tar.zst\` (\`sudo pacman -U\`) | the AppImage |"
+            echo "| Debian, Ubuntu, Mint | \`firefox-theme-installer_..._amd64.deb\` | \`...-Linux-x86_64-Portable.tar.gz\` |"
+            echo "| Arch, Manjaro, EndeavourOS | \`firefox-theme-installer-...-any.pkg.tar.zst\` (\`sudo pacman -U\`) | the portable tar.gz |"
             echo
+            echo "Each download is a single program (on macOS a single .app). Its first start unpacks it into your cache folder once; later starts reuse that."
             echo "The builds are not signed, so Windows SmartScreen and macOS Gatekeeper ask before the first start."
             echo "Checksums are in \`SHA256SUMS.txt\`."
           } > notes.md

@@ -45,7 +45,7 @@ QT_QPA_PLATFORM=offscreen pytest      # Windows PowerShell: $env:QT_QPA_PLATFORM
 The core tests need no network and no Firefox: downloads are faked and every
 file operation happens in a temporary folder. The UI tests build the real
 windows offscreen and drive an install, a removal, the settings and an
-import end to end. 135 tests in total.
+import end to end. 137 tests in total.
 
 ```bash
 ruff check src tests tools            # lint, settings in pyproject.toml
@@ -79,20 +79,22 @@ files and 500 MB).
 
 ## Downloads
 
-Every system gets a version to install and one that runs without installing:
+Every download is a single program file (on macOS a single `.app`), built
+with Nuitka. There is a version to install and one that runs without
+installing:
 
 | System | Install it | Run it without installing |
 |---|---|---|
 | Windows | `Firefox-Theme-Installer-<version>-Windows-Setup.exe` | `...-Windows-Portable.zip` |
 | macOS (Apple Silicon) | `...-macOS-arm64.dmg` | `...-macOS-arm64.zip` |
-| Debian, Ubuntu, Mint | `firefox-theme-installer_<version>_amd64.deb` | `...-Linux-x86_64.AppImage` |
-| Arch, Manjaro | `firefox-theme-installer-<version>-1-any.pkg.tar.zst` or the AUR | the AppImage |
+| Debian, Ubuntu, Mint | `firefox-theme-installer_<version>_amd64.deb` | `...-Linux-x86_64-Portable.tar.gz` |
+| Arch, Manjaro | `firefox-theme-installer-<version>-1-any.pkg.tar.zst` or the AUR | the portable tar.gz |
 
 **Portable mode:** when a folder named `portable-data` sits next to the app
-(next to the `.exe`, the `.AppImage` file or the `.app` bundle), settings, the
-theme list and downloads are kept in it instead of the user's cache folder.
-The Windows portable zip comes with that folder. Create it by hand for the
-AppImage or the macOS app. `FTI_DATA_DIR=/some/folder` does the same for any
+(next to the program file or the `.app` bundle), settings, the theme list and
+downloads are kept in it instead of the user's cache folder. The Windows and
+Linux portable downloads come with that folder. Create it by hand for the
+macOS app. `FTI_DATA_DIR=/some/folder` does the same for any
 build.
 
 ## Build
@@ -100,17 +102,19 @@ build.
 ```bash
 pip install -r requirements-dev.txt
 python tools/build.py all        # everything for this system, into dist/release/
-python tools/build.py --list     # single targets: deb, appimage, arch, windows-setup, ...
+python tools/build.py --list     # single targets: program, deb, linux-portable, arch, windows-setup, ...
 ```
 
 | Target | Made from | Needs |
 |---|---|---|
-| `deb`, `appimage` | PyInstaller folder build | `dpkg-deb`; appimagetool is downloaded |
+| `program` | Nuitka: one program file (`.app` on macOS) | a C compiler (gcc/clang, Xcode tools, MSVC) |
+| `deb`, `linux-portable` | the program | `dpkg-deb` |
 | `arch` | the source release (`python`) + `packaging/arch/PKGBUILD` | `makepkg`, run as a normal user |
-| `windows-setup`, `windows-portable` | folder build / one-file build | Inno Setup 6 (`iscc`) |
+| `windows-setup`, `windows-portable` | the program | Inno Setup 6 (`iscc`) |
 | `macos-dmg`, `macos-zip` | the `.app` bundle | `hdiutil`, `ditto` (built in) |
 
-Each build is started once with `--smoke-test` before it is packaged. How to
+The program is started twice with `--smoke-test` before it is packaged (its
+first start unpacks it into the cache, the second reuses that). How to
 publish a release, including the AUR: [docs/releasing.md](docs/releasing.md).
 
 ## GitHub workflows
@@ -182,7 +186,7 @@ src/firefox_theme_installer/
 ├── i18n/            en.json, tr.json, zh_CN.json
 ├── assets/          images and icons
 └── data/            bundled fx-autoconfig manifest
-packaging/           PyInstaller spec, Linux desktop entry + AppStream data,
+packaging/           Linux desktop entry + AppStream data,
                      Arch PKGBUILD, Windows Inno Setup script
 tests/core/          pytest, one file per core module
 tests/ui/            offscreen UI tests (flows, settings page)
