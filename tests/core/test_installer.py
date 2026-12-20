@@ -1,5 +1,8 @@
 import json
+import sys
 from datetime import datetime
+
+import pytest
 
 from firefox_theme_installer.core.catalog import Theme
 from firefox_theme_installer.core.fileops import Executor, Plan, posix_script, windows_script
@@ -181,6 +184,7 @@ def test_cancelled_elevation_stops_before_profile_changes(tmp_path):
     assert not (tmp_path / "profile.txt").exists()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="the POSIX script is never generated on Windows")
 def test_scripts_quote_paths(tmp_path):
     plan = Plan()
     plan.copy_file("/tmp/a b/c'd", "/usr/lib/fire fox/x")
@@ -199,6 +203,7 @@ def test_windows_script_escapes_percent():
     assert "100%%" in windows_script(plan.ops)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="chmod can't make a folder read-only on Windows")
 def test_needs_elevation_probes_real_write(tmp_path):
     from firefox_theme_installer.core.fileops import needs_elevation
     assert not needs_elevation(tmp_path / "new" / "deeper" / "file.txt")

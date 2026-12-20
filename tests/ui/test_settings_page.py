@@ -1,5 +1,6 @@
 """Settings page, light/dark switching, import/export from the UI and drag-and-drop."""
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -127,7 +128,7 @@ def _drop_event(paths):
 def test_only_one_local_zip_is_accepted_on_drop(env, tmp_path):
     qapp, ctx, win, *_ = env
     zip_path = tmp_path / "a.zip"
-    assert win._dropped_zip(_drop_event([zip_path])) == str(zip_path)
+    assert Path(win._dropped_zip(_drop_event([zip_path]))) == zip_path  # Qt returns forward slashes
     assert win._dropped_zip(_drop_event([tmp_path / "a.txt"])) is None
     assert win._dropped_zip(_drop_event([zip_path, tmp_path / "b.zip"])) is None
     assert win._dropped_zip(_drop_event(["https://example.com/a.zip"])) is None
