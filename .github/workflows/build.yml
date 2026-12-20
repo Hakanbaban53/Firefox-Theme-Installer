@@ -1,0 +1,171 @@
+name: Build and Release
+
+# Builds every download for Linux, Windows and macOS when a version tag is
+# pushed (or by hand from the Actions tab, without a release). Tests run first
+# through ci.yml. Each system gets an installer and a portable build:
+#
+#   Linux    .deb + AppImage, and an Arch package (+ AUR PKGBUILD/.SRCINFO)
+#   Windows  Setup.exe + portable zip
+#   macOS    .dmg + zipped .app (Apple Silicon)
+#
+# Tags: V1.2.3 builds everything; VL1.2.3, VW1.2.3, VM1.2.3 build only Linux,
+# Windows or macOS. The tag's version must match __version__.
+on:
+  push:
+    tags:
+      - "[vV][0-9]+.*"
+      - "[vV][wW][0-9]+.*"
+      - "[vV][lL][0-9]+.*"
+      - "[vV][mM][0-9]+.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      linux: ${{ steps.plan.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        shell: bash
+        run: |
+          ref="${GITHUB_REF#refs/tags/}"
+          linux='{"os":"ubuntu-22.04","name":"linux"}'
+          windows='{"os":"windows-latest","name":"windows"}'
+          macos='{"os":"macos-latest","name":"macos"}'
+          if [[ "$GITHUB_REF" != refs/tags/* ]]; then list="$linux,$windows,$macos"
+          elif [[ "$ref" =~ ^[vV][lL][0-9]+\. ]]; then list="$linux"
+          elif [[ "$ref" =~ ^[vV][wW][0-9]+\. ]]; then list="$windows"
+          elif [[ "$ref" =~ ^[vV][mM][0-9]+\. ]]; then list="$macos"
+          elif [[ "$ref" =~ ^[vV][0-9]+\. ]]; then list="$linux,$windows,$macos"
+          else echo "::error::Invalid tag '$ref'. Use V1.2.3, VL1.2.3, VW1.2.3 or VM1.2.3."; exit 1
+          fi
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            app=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/firefox_theme_installer/__init__.py)
+            tag=$(echo "$ref" | sed -E 's/^[vV][lLwWmM]?//')
+            if [[ "$app" != "$tag" ]]; then
+              echo "::error::Tag $ref does not match __version__ $app"; exit 1
+            fi
+          fi
+          echo "matrix={\"include\":[$list]}" >> "$GITHUB_OUTPUT"
+          if [[ "$list" == *linux* ]]; then echo "linux=true" >> "$GITHUB_OUTPUT"; else echo "linux=false" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Qt libraries (bundled into the Linux builds)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 \
+            libxcb-shape0 libxcb-randr0
+      - name: Inno Setup
+        if: runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+
+      - run: pip install -r requirements-dev.txt
+
+      - name: Build installer and portable app (each started once to check it opens)
+        run: python tools/build.py all
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/release/
+          if-no-files-found: error
+
+  arch:
+    # makepkg on Arch itself, from the same source release that is attached to
+    # the GitHub release: the AUR PKGBUILD downloads that file, so its
+    # checksum is filled in here.
+    name: Build (Arch Linux)
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed git python python-build python-installer python-setuptools \
+            python-wheel pyside6 python-requests namcap
+      - uses: actions/checkout@v4
+      - name: Source release and wheel
+        run: python tools/build.py python
+      - name: makepkg (as a normal user, it refuses root)
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE' && python tools/build.py arch"
+      - name: namcap (package lint, report only)
+        run: namcap dist/release/*.pkg.tar.* || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-arch
+          path: dist/release/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/') && !cancelled() && needs.build.result == 'success' && (needs.arch.result == 'success' || needs.arch.result == 'skipped')
+    needs: [build, arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist/release
+          merge-multiple: true
+      - name: Checksums and release notes
+        shell: bash
+        run: |
+          # release files can't sit in folders: give the AUR files a prefix
+          if [ -d dist/release/aur ]; then
+            mv dist/release/aur/PKGBUILD dist/release/aur-PKGBUILD
+            mv dist/release/aur/.SRCINFO dist/release/aur-SRCINFO
+            rmdir dist/release/aur
+          fi
+          python tools/build.py checksums
+          {
+            echo "**$(git log -1 --pretty=format:%s)**"
+            git log -1 --pretty=format:%b
+            echo
+            echo "### Which file do I need?"
+            echo
+            echo "| System | Install it | Run it without installing |"
+            echo "|---|---|---|"
+            echo "| Windows | \`...-Windows-Setup.exe\` | \`...-Windows-Portable.zip\` (settings stay in its portable-data folder) |"
+            echo "| macOS (Apple Silicon) | \`...-macOS-arm64.dmg\` | \`...-macOS-arm64.zip\` |"
+            echo "| Debian, Ubuntu, Mint | \`firefox-theme-installer_..._amd64.deb\` | \`...-Linux-x86_64.AppImage\` |"
+            echo "| Arch, Manjaro, EndeavourOS | \`firefox-theme-installer-...-any.pkg.tar.zst\` (\`sudo pacman -U\`) | the AppImage |"
+            echo
+            echo "The builds are not signed, so Windows SmartScreen and macOS Gatekeeper ask before the first start."
+            echo "Checksums are in \`SHA256SUMS.txt\`."
+          } > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ github.ref_name }}
+          body_path: notes.md
+          files: dist/release/*

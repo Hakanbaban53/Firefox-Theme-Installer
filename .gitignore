@@ -1,5 +1,6 @@
-__pycache__
-build
-dist
-*.spec
-.pytest_cache
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.pytest_cache/

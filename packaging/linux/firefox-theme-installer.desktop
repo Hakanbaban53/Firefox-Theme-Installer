@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Firefox Theme Installer
+Name[tr]=Firefox Tema Yükleyici
+GenericName=Firefox theme installer
+Comment=Install, preview and remove userChrome.css themes for Firefox
+Comment[tr]=Firefox için userChrome.css temalarını kurun, önizleyin ve kaldırın
+Exec=firefox-theme-installer %f
+Icon=firefox-theme-installer
+Terminal=false
+Categories=Utility;
+Keywords=firefox;theme;userchrome;css;
+MimeType=application/zip;

@@ -1,0 +1,42 @@
+# Maintainer: Hakan İSMAİL <https://github.com/Hakanbaban53>
+#
+# Arch Linux package, built from the Python source release (no bundled Qt:
+# it uses the system pyside6). tools/build.py fills in pkgver and the checksum
+# and writes the AUR-ready PKGBUILD and .SRCINFO next to the release files.
+#
+# Local test build from a checkout:  python tools/build.py arch
+
+pkgname=firefox-theme-installer
+pkgver=3.0.0
+pkgrel=1
+pkgdesc="Install, preview and remove userChrome.css themes for Firefox"
+arch=('any')
+url="https://github.com/Hakanbaban53/Firefox-Theme-Installer"
+license=('MIT')
+depends=('python' 'pyside6' 'python-requests')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+optdepends=('firefox: the browser the themes are for'
+            'polkit: admin rights for the Custom Script Loader (pkexec)')
+_sdist="firefox_theme_installer-${pkgver}"
+source=("${_sdist}.tar.gz::${url}/releases/download/V${pkgver}/${_sdist}.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "${_sdist}"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "${_sdist}"
+  python -m installer --destdir="${pkgdir}" dist/*.whl
+
+  install -Dm644 packaging/linux/firefox-theme-installer.desktop \
+    "${pkgdir}/usr/share/applications/firefox-theme-installer.desktop"
+  install -Dm644 packaging/linux/io.github.hakanbaban53.FirefoxThemeInstaller.metainfo.xml \
+    "${pkgdir}/usr/share/metainfo/io.github.hakanbaban53.FirefoxThemeInstaller.metainfo.xml"
+  install -Dm644 src/firefox_theme_installer/assets/app-icon.png \
+    "${pkgdir}/usr/share/icons/hicolor/256x256/apps/firefox-theme-installer.png"
+  install -Dm644 src/firefox_theme_installer/assets/app-icon.svg \
+    "${pkgdir}/usr/share/icons/hicolor/scalable/apps/firefox-theme-installer.svg"
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

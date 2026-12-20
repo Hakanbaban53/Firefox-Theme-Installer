@@ -1,0 +1,108 @@
+name: CI
+
+# Lint and test on every push and pull request. The build workflow calls this
+# file too, so a release is never built from code that fails its tests.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # a new push to the same branch or PR cancels the older run
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - name: Ruff
+        run: ruff check --output-format=github src tests tools run.py
+      - name: Packaging files (desktop entry, AppStream data, PKGBUILD)
+        run: |
+          sudo apt-get update && sudo apt-get install -y desktop-file-utils appstream
+          desktop-file-validate packaging/linux/firefox-theme-installer.desktop
+          appstreamcli validate --no-net packaging/linux/*.metainfo.xml
+          bash -n packaging/arch/PKGBUILD
+      - name: Translation files are valid JSON
+        run: python -c "import json, pathlib; [json.loads(p.read_text(encoding='utf-8')) for p in pathlib.Path('src/firefox_theme_installer/i18n').glob('*.json')]"
+
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python }})
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.10", "3.13"]
+        include:
+          - os: ubuntu-latest
+            python: "3.12"
+            coverage: true
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3
+      - run: pip install -r requirements-dev.txt
+      - name: Tests
+        if: ${{ !matrix.coverage }}
+        run: pytest -q
+      - name: Tests with coverage
+        if: ${{ matrix.coverage }}
+        run: |
+          pytest -q --cov --cov-report=term --cov-report=xml
+          echo '### Test coverage' >> "$GITHUB_STEP_SUMMARY"
+          python -c "import xml.etree.ElementTree as E; r=E.parse('coverage.xml').getroot(); print(f\"{float(r.get('line-rate'))*100:.0f}% of lines\")" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.coverage }}
+        with:
+          name: coverage
+          path: coverage.xml
+
+  package:
+    # The wheel/sdist must build and carry the icons, translations and data files.
+    name: Package check
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: Wheel holds the app's data files
+        shell: bash
+        run: |
+          wheel=$(ls dist/*.whl)
+          python -m zipfile -l "$wheel" > files.txt
+          for f in i18n/en.json i18n/tr.json data/ assets/ui/chevron-down.svg assets/app-icon.png assets/app-icon.svg; do
+            grep -q "firefox_theme_installer/$f" files.txt || { echo "::error::$f is missing from the wheel"; exit 1; }
+          done
+      - name: Installed command starts
+        run: |
+          pip install dist/*.whl
+          firefox-theme-installer --version

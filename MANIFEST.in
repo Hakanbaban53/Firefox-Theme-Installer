@@ -1,0 +1,8 @@
+# Files the source release (sdist) carries besides the Python package.
+# The Arch package installs the desktop file, metainfo and license from it.
+include LICENSE README.md CHANGES.md run.py requirements*.txt
+recursive-include packaging *
+recursive-include tests *.py
+recursive-include tools *.py
+recursive-include docs *.md
+global-exclude __pycache__ *.pyc

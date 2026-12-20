@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.hakanbaban53.FirefoxThemeInstaller</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Firefox Theme Installer</name>
+  <summary>Install, preview and remove userChrome.css themes for Firefox</summary>
+  <description>
+    <p>
+      Browse the FirefoxCSS-Store catalog or use a theme repository link, preview a
+      theme in a throwaway profile, then install it into your Firefox profile. The
+      installed theme can be exported to a zip and imported again elsewhere.
+    </p>
+  </description>
+  <launchable type="desktop-id">firefox-theme-installer.desktop</launchable>
+  <url type="homepage">https://github.com/Hakanbaban53/Firefox-Theme-Installer</url>
+  <url type="bugtracker">https://github.com/Hakanbaban53/Firefox-Theme-Installer/issues</url>
+  <developer id="io.github.hakanbaban53">
+    <name>Hakan İSMAİL</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="3.0.0" date="2026-12-20"/>
+  </releases>
+</component>
