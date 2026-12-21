@@ -36,7 +36,9 @@
         "import_title": "Tema içe aktar",
         "import_failed": "Dosya içe aktarılamadı",
         "ready": "Henüz hiçbir şey kurulmadı. Sırada klasörleri kontrol edip kurmak var.",
-        "next_tip": "Klasörleri kontrol edin, ardından indirilen temayı kurun"
+        "next_tip": "Klasörleri kontrol edin, ardından indirilen temayı kurun",
+        "update_available": "Güncelleme var",
+        "update_tip": "Mağaza, kurduğunuzdan bu yana {date} tarihli değişiklikler gösteriyor. Yeniden indirmek için tıklayın."
     },
     "inputs": {
         "profile_folder": "Profil Klasörü",
@@ -71,7 +73,8 @@
     "remove": {
         "header": "Kaldırma Yapılandırmasını Kontrol Edin",
         "keep_csl": "Özel Komut Yükleyici dosyalarını da kaldır",
-        "subtitle": "Bu işlem temanın chrome klasörünü ve eklediği ayarları kaldırır."
+        "subtitle": "Bu işlem temanın chrome klasörünü ve eklediği ayarları kaldırır.",
+        "keep_backup": "Kaldırılan temanın yedeğini sakla"
     },
     "status": {
         "header": "Yükleme Durumu",
@@ -206,5 +209,37 @@
         "done": "{count} dosya kaydedildi: {path}",
         "failed": "Tema dışa aktarılamadı",
         "filter": "Tema paketi (*.zip)"
+    },
+    "backups": {
+        "title": "Tema yedekleri",
+        "hint": "{profile} profilinin eski chrome klasörleri. Birini geri yükleyin, saklayın ya da silin.",
+        "loading": "Yedekler okunuyor…",
+        "empty": "Henüz yedek yok. Bir tema kurduğunuzda ya da kaldırdığınızda, kullanılan tema burada saklanır (Ayarlar, Kurulum).",
+        "backup_now": "Mevcut temayı yedekle",
+        "backup_now_tip": "Şu an kullanılan temanın bir kopyasını kaydedin, örneğin elle düzenlemeden önce",
+        "unknown_theme": "Bu uygulamayla kurulmamış tema",
+        "no_theme": "Tema içermeyen chrome klasörü",
+        "kept": "Saklanıyor",
+        "restore": "Geri yükle",
+        "restore_tip": "Bu temayı yeniden kullan",
+        "pin": "Sakla: Ayarlar'daki yedek sınırı bunu silmez",
+        "unpin": "Saklamayı bırak: Ayarlar'daki yedek sınırı bunu silebilir",
+        "delete": "Yedeği sil",
+        "cancel": "Vazgeç",
+        "restore_confirm": "{date} tarihli {theme} geri yüklensin mi?",
+        "restore_keeps": "Şu an kullanılan tema yeni bir yedek olarak saklanır, böylece geri dönebilirsiniz.",
+        "restoring": "Yedek geri yükleniyor…",
+        "restored": "{theme} geri yüklendi. Görmek için Firefox'u yeniden başlatın.",
+        "saving": "Yedek kaydediliyor…",
+        "saved": "Yedek kaydedildi.",
+        "delete_confirm": "{date} tarihli yedek silinsin mi? Bu geri alınamaz.",
+        "deleting": "Yedek siliniyor…",
+        "deleted": "Yedek silindi.",
+        "failed": "Bu işlem olmadı.",
+        "button": "Yedekler ({count})",
+        "open_tip": "Bu profilin eski temalarını görün ve birini geri yükleyin"
+    },
+    "firefox_open": {
+        "restart": "Firefox bu profille açık. Değişikliği görmek için sonrasında Firefox'u yeniden başlatın."
     }
 }

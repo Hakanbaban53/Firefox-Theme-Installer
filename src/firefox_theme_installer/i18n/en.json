@@ -36,7 +36,9 @@
         "import_title": "Import a theme",
         "import_failed": "Could not import the file",
         "ready": "Nothing is installed yet. Next, check the folders and install.",
-        "next_tip": "Check the folders, then install the downloaded theme"
+        "next_tip": "Check the folders, then install the downloaded theme",
+        "update_available": "Update available",
+        "update_tip": "The store shows changes from {date} since you installed it. Click to download it again."
     },
     "inputs": {
         "profile_folder": "Profile folder",
@@ -71,7 +73,8 @@
     "remove": {
         "header": "Check the Remove Config",
         "keep_csl": "Also remove Custom Script Loader files",
-        "subtitle": "This removes the theme's chrome folder and the settings it added."
+        "subtitle": "This removes the theme's chrome folder and the settings it added.",
+        "keep_backup": "Keep a backup of the removed theme"
     },
     "status": {
         "header": "Installation Status",
@@ -206,5 +209,37 @@
         "done": "Saved {count} files to {path}",
         "failed": "Could not export the theme",
         "filter": "Theme package (*.zip)"
+    },
+    "backups": {
+        "title": "Theme backups",
+        "hint": "Older chrome folders of the {profile} profile. Put one back, keep it or delete it.",
+        "loading": "Reading the backups…",
+        "empty": "No backups yet. When you install or remove a theme, the one in use is kept here (see Settings, Installing).",
+        "backup_now": "Back up current theme",
+        "backup_now_tip": "Save a copy of the theme in use now, for example before you edit it by hand",
+        "unknown_theme": "Theme not installed with this app",
+        "no_theme": "Chrome folder without a theme",
+        "kept": "Kept",
+        "restore": "Restore",
+        "restore_tip": "Use this theme again",
+        "pin": "Keep it: the backup limit in Settings won't delete it",
+        "unpin": "Stop keeping it: the backup limit in Settings may delete it",
+        "delete": "Delete backup",
+        "cancel": "Cancel",
+        "restore_confirm": "Put back {theme} from {date}?",
+        "restore_keeps": "The theme in use now is kept as a new backup, so you can switch back.",
+        "restoring": "Restoring the backup…",
+        "restored": "{theme} is back. Restart Firefox to see it.",
+        "saving": "Saving a backup…",
+        "saved": "Backup saved.",
+        "delete_confirm": "Delete the backup from {date}? This can't be undone.",
+        "deleting": "Deleting the backup…",
+        "deleted": "Backup deleted.",
+        "failed": "That didn't work.",
+        "button": "Backups ({count})",
+        "open_tip": "See this profile's older themes and put one back"
+    },
+    "firefox_open": {
+        "restart": "Firefox is open with this profile. Restart Firefox after the change to see it."
     }
 }

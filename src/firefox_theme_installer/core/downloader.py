@@ -16,7 +16,8 @@ from .net import DownloadError, ProgressCallback, download_to
 THEME_FILES = ("userChrome.css", "userContent.css")
 # Repository folders and files that never belong in <profile>/chrome.
 SKIP_DIRS = {".git", ".github", ".gitlab", ".vscode", ".idea", "__MACOSX", "node_modules"}
-SKIP_FILES = {".DS_Store", "Thumbs.db", "desktop.ini", ".gitignore", ".gitattributes", ".gitmodules"}
+SKIP_FILES = {".DS_Store", "Thumbs.db", "desktop.ini", ".gitignore", ".gitattributes", ".gitmodules",
+              ".fti-keep", ".fti-prefs.js"}  # the last two are this app's own notes in chrome folders
 
 
 def is_junk(path: Path) -> bool:

@@ -36,7 +36,9 @@
         "import_title": "导入主题",
         "import_failed": "无法导入该文件",
         "ready": "尚未安装任何内容。接下来检查文件夹并安装。",
-        "next_tip": "检查文件夹，然后安装已下载的主题"
+        "next_tip": "检查文件夹，然后安装已下载的主题",
+        "update_available": "有更新",
+        "update_tip": "商店显示自你安装以来 {date} 有更新。点击重新下载。"
     },
     "inputs": {
         "profile_folder": "个人资料文件夹",
@@ -71,7 +73,8 @@
     "remove": {
         "header": "检查移除配置",
         "keep_csl": "同时移除自定义脚本加载器文件",
-        "subtitle": "这将移除主题的 chrome 文件夹及其添加的设置。"
+        "subtitle": "这将移除主题的 chrome 文件夹及其添加的设置。",
+        "keep_backup": "保留已移除主题的备份"
     },
     "status": {
         "header": "安装状态",
@@ -206,5 +209,37 @@
         "done": "已将 {count} 个文件保存到 {path}",
         "failed": "无法导出主题",
         "filter": "主题包 (*.zip)"
+    },
+    "backups": {
+        "title": "主题备份",
+        "hint": "{profile} 配置文件的旧 chrome 文件夹。可以恢复、保留或删除。",
+        "loading": "正在读取备份…",
+        "empty": "还没有备份。安装或移除主题时，正在使用的主题会保存在这里（见设置中的安装）。",
+        "backup_now": "备份当前主题",
+        "backup_now_tip": "保存当前主题的副本，例如在手动修改之前",
+        "unknown_theme": "不是用本应用安装的主题",
+        "no_theme": "不含主题的 chrome 文件夹",
+        "kept": "已保留",
+        "restore": "恢复",
+        "restore_tip": "重新使用这个主题",
+        "pin": "保留：设置中的备份数量限制不会删除它",
+        "unpin": "取消保留：设置中的备份数量限制可能会删除它",
+        "delete": "删除备份",
+        "cancel": "取消",
+        "restore_confirm": "恢复 {date} 的 {theme}？",
+        "restore_keeps": "当前使用的主题会另存为一个新备份，以便切换回来。",
+        "restoring": "正在恢复备份…",
+        "restored": "{theme} 已恢复。重启 Firefox 即可看到。",
+        "saving": "正在保存备份…",
+        "saved": "备份已保存。",
+        "delete_confirm": "删除 {date} 的备份？此操作无法撤销。",
+        "deleting": "正在删除备份…",
+        "deleted": "备份已删除。",
+        "failed": "操作失败。",
+        "button": "备份（{count}）",
+        "open_tip": "查看此配置文件的旧主题并恢复其中一个"
+    },
+    "firefox_open": {
+        "restart": "Firefox 正在使用此配置文件。更改后请重启 Firefox 才能看到效果。"
     }
 }

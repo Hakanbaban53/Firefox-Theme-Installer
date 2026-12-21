@@ -92,7 +92,8 @@ class StatusPage(Page):
         else:
             profile, app_dir = params["profile"], params.get("app_dir")
             remove_csl = params.get("remove_csl", True)
-            factory = lambda: build_remove_plan(profile, app_dir, remove_csl)  # noqa: E731
+            keep_backup, keep = params.get("keep_backup", False), self.ctx.settings.get("keep_backups")
+            factory = lambda: build_remove_plan(profile, app_dir, remove_csl, keep_backup, keep)  # noqa: E731
 
         self.ctx.run(run_plan, self.ctx.platform.key, factory,
                      on_progress=self._report, on_done=self._done, on_error=self._error)

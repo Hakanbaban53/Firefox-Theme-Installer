@@ -20,6 +20,7 @@ DARK = dict(
     SUCCESS="#34D399", DANGER="#F87171", WARNING="#FBBF24",
     ACCENT_TEXT="#D7C2FF", TAG_BG="rgba(151,71,255,0.16)", TAG_BORDER="rgba(151,71,255,0.4)",
     DANGER_BG="rgba(248,113,113,0.12)", DANGER_BORDER="rgba(248,113,113,0.45)", DANGER_HOVER="rgba(248,113,113,0.24)",
+    WARNING_BG="rgba(251,191,36,0.10)", WARNING_BORDER="rgba(251,191,36,0.40)",
     SELECTION="rgba(151,71,255,0.35)", SPINNER_TRACK="rgba(255,255,255,0.11)", TOGGLE_OFF="#2C2735", TOGGLE_OFF_DISABLED="#4B3A66",
     KNOB_DISABLED="#8C8496", LINK="#C9A7FF", SHADOW=110,
     CONSOLE="#0F0D13", CONSOLE_TEXT="#CFC8DA",
@@ -32,6 +33,7 @@ LIGHT = dict(
     SUCCESS="#059669", DANGER="#DC2626", WARNING="#B45309",
     ACCENT_TEXT="#6D28D9", TAG_BG="rgba(151,71,255,0.10)", TAG_BORDER="rgba(151,71,255,0.35)",
     DANGER_BG="rgba(220,38,38,0.08)", DANGER_BORDER="rgba(220,38,38,0.35)", DANGER_HOVER="rgba(220,38,38,0.16)",
+    WARNING_BG="rgba(180,83,9,0.08)", WARNING_BORDER="rgba(180,83,9,0.35)",
     SELECTION="rgba(151,71,255,0.18)", SPINNER_TRACK="rgba(0,0,0,0.08)", TOGGLE_OFF="#DCD5E5", TOGGLE_OFF_DISABLED="#D9CDEB",
     KNOB_DISABLED="#FFFFFF", LINK="#6D28D9", SHADOW=35,
     CONSOLE="#1E1A24", CONSOLE_TEXT="#E6E1EC",  # the log stays dark in light mode
@@ -75,6 +77,9 @@ QFrame#Card {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius:
 QFrame#Divider {{ background: {BORDER}; max-height: 1px; min-height: 1px; border: none; }}
 QFrame#Banner {{ background: {DANGER_BG}; border: 1px solid {DANGER_BORDER}; border-radius: 10px; }}
 QFrame#Banner QLabel {{ color: {DANGER}; font-weight: 600; }}
+QFrame#Notice {{ background: {WARNING_BG}; border: 1px solid {WARNING_BORDER}; border-radius: 10px; }}
+QFrame#Notice QLabel {{ color: {WARNING}; font-weight: 600; }}
+QFrame#BackupRow {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 12px; }}
 QFrame#Chip {{ background: {SURFACE_2}; border: 1px solid {BORDER}; border-radius: 15px; }}
 QFrame#IconTile {{ background: {GRADIENT}; border-radius: 14px; border: none; }}
 QFrame#IconTileMuted {{ background: {SURFACE_2}; border-radius: 12px; border: 1px solid {BORDER}; }}
@@ -101,6 +106,8 @@ QPushButton[kind="danger"]:disabled {{ background: {DISABLED_BG}; color: {FAINT}
 QPushButton[kind="ghost"] {{ background: transparent; border: 1px solid transparent; color: {MUTED}; }}
 QPushButton[kind="ghost"]:hover {{ background: {SURFACE_2}; color: {TEXT}; }}
 QPushButton[kind="icon"] {{ padding: 8px; border-radius: 10px; }}
+QPushButton[kind="link"] {{ background: transparent; border: none; color: {LINK}; padding: 2px 0; font-weight: 600; }}
+QPushButton[kind="link"]:hover {{ text-decoration: underline; }}
 QPushButton[kind="segment"] {{ background: transparent; border: none; border-radius: 8px; padding: 7px 14px; color: {MUTED}; }}
 QPushButton[kind="segment"]:checked {{ background: {SURFACE_3}; color: {TEXT}; }}
 QFrame#Segmented {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 11px; }}

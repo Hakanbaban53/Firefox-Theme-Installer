@@ -17,6 +17,10 @@ carry the same program:
     Windows  Setup.exe (Inno Setup, installs the one .exe) + portable zip
     macOS    .dmg (drag to Applications)                   + zipped .app
 
+Linux and Windows builds are made for the CPU of the machine that runs this:
+x86_64 or ARM64 (aarch64). Nuitka can't cross-compile, so CI builds each on
+its own runner.
+
 Release files land in dist/release/. Needs: requirements-dev.txt (Nuitka) and
 a C compiler (gcc or clang; MSVC on Windows), plus dpkg-deb, makepkg, Inno
 Setup's iscc or hdiutil depending on the target.
@@ -76,8 +80,19 @@ def version() -> str:
 
 
 def machine() -> str:
+    """x86_64 or aarch64 (64-bit Intel/AMD or ARM), whatever the OS calls it."""
     m = platform.machine().lower()
     return {"amd64": "x86_64", "arm64": "aarch64"}.get(m, m)
+
+
+def deb_arch() -> str:
+    return {"x86_64": "amd64", "aarch64": "arm64"}.get(machine(), machine())
+
+
+def windows_arch() -> str:
+    """Part of the Windows file names: none for x64 (the names stay as they
+    were), '-ARM64' for Windows on ARM."""
+    return "-ARM64" if machine() == "aarch64" else ""
 
 
 def run(cmd: list, **kwargs) -> None:
@@ -292,7 +307,7 @@ def deb() -> Path:
         f"Version: {version()}\n"
         "Section: utils\n"
         "Priority: optional\n"
-        "Architecture: amd64\n"
+        f"Architecture: {deb_arch()}\n"
         f"Depends: {DEB_DEPENDS}\n"
         "Recommends: firefox | firefox-esr, policykit-1 | pkexec\n"
         f"Installed-Size: {size_kb}\n"
@@ -302,7 +317,7 @@ def deb() -> Path:
         " Browse the FirefoxCSS-Store catalog or use a theme repository link,\n"
         " preview a theme in a throwaway profile and install it into Firefox.\n"
     )
-    out = release_path(f"{APP_ID}_{version()}_amd64.deb")
+    out = release_path(f"{APP_ID}_{version()}_{deb_arch()}.deb")
     run(["dpkg-deb", "--root-owner-group", "-Zxz", "--build", root, out])
     return out
 
@@ -353,16 +368,17 @@ def iscc() -> str:
 
 def windows_setup() -> Path:
     exe = nuitka("onefile")
-    name = f"{NAME}-{version()}-Windows-Setup"
+    name = f"{NAME}-{version()}-Windows{windows_arch()}-Setup"
     RELEASE.mkdir(parents=True, exist_ok=True)
-    run([iscc(), f"/DAppVersion={version()}", f"/DAppExePath={exe}", f"/DOutputDir={RELEASE}",
+    arch = "arm64" if machine() == "aarch64" else "x64compatible"
+    run([iscc(), f"/DAppVersion={version()}", f"/DAppExePath={exe}", f"/DArch={arch}", f"/DOutputDir={RELEASE}",
          f"/DOutputName={name}", PACKAGING / "windows" / "installer.iss"])
     return RELEASE / f"{name}.exe"
 
 
 def windows_portable() -> Path:
     exe = nuitka("onefile")
-    out = release_path(f"{NAME}-{version()}-Windows-Portable.zip")
+    out = release_path(f"{NAME}-{version()}-Windows{windows_arch()}-Portable.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
         folder = f"{NAME}-{version()}"
         zf.write(exe, f"{folder}/{exe.name}")

@@ -1,6 +1,6 @@
 ﻿; Inno Setup script for the Windows installer. Built by tools/build.py:
-;   iscc /DAppVersion=3.0.0 /DAppExePath=dist\nuitka-onefile\Firefox-Theme-Installer.exe
-;        /DOutputDir=dist\release /DOutputName=Firefox-Theme-Installer-3.0.0-Windows-Setup
+;   iscc /DAppVersion=3.0.1 /DArch=x64compatible /DAppExePath=dist\nuitka-onefile\Firefox-Theme-Installer.exe
+;        /DOutputDir=dist\release /DOutputName=Firefox-Theme-Installer-3.0.1-Windows-Setup
 ;        packaging\windows\installer.iss
 ; The app is one .exe (Nuitka onefile), so that is all it installs.
 
@@ -9,6 +9,10 @@
 #endif
 #ifndef AppExePath
   #define AppExePath "..\..\dist\nuitka-onefile\Firefox-Theme-Installer.exe"
+#endif
+#ifndef Arch
+  ; x64compatible (also installs on Windows on ARM, emulated) or arm64
+  #define Arch "x64compatible"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\dist\release"
@@ -34,8 +38,8 @@ DisableProgramGroupPage=yes
 ; installs for the current user without admin rights, or for everyone if they choose
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
+ArchitecturesAllowed={#Arch}
+ArchitecturesInstallIn64BitMode={#Arch}
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputName}
 SetupIconFile=..\..\src\firefox_theme_installer\assets\app-icon.ico

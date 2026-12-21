@@ -4,6 +4,7 @@ from datetime import datetime
 
 import pytest
 
+from firefox_theme_installer.core.backups import backup_folders as list_backups
 from firefox_theme_installer.core.catalog import Theme
 from firefox_theme_installer.core.fileops import Executor, Plan, posix_script, windows_script
 from firefox_theme_installer.core.installer import (
@@ -12,7 +13,6 @@ from firefox_theme_installer.core.installer import (
     build_install_plan,
     build_remove_plan,
     detect_installed_theme,
-    list_backups,
     merge_user_js,
     parse_prefs,
     strip_block,

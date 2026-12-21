@@ -1,3 +1,37 @@
+# 3.0.1: Backups, ARM builds
+
+## ARM builds
+- Linux ARM64 (`..._arm64.deb`, `...-Linux-aarch64-Portable.tar.gz`) and
+  Windows on ARM (`...-Windows-ARM64-Setup.exe`, `...-Windows-ARM64-Portable.zip`),
+  built on GitHub's ARM runners next to the x64 builds. The x64 file names
+  stay as they were. The ARM Linux build needs glibc 2.39 or newer (Ubuntu
+  24.04, Debian 13), because PySide6's ARM wheels do.
+
+## Theme backups
+- New Backups window (from the current theme card on the home, install and
+  remove pages): every `chrome.backup-<date>` folder of the profile, newest
+  first, with the theme's name, date and size.
+  - Restore puts a backup back. The theme in use is kept as a new backup
+    first, so a restore can always be undone. When the backup remembers the
+    prefs its theme needed (installs from this version on), user.js gets
+    those again.
+  - Keep (pin) a backup so the "Backups to keep" limit never deletes it.
+  - Back up the current theme by hand, for example before editing it.
+  - Open a backup's folder, or delete it.
+- Removing a theme can keep it as a backup (on by default when backups are
+  on in Settings), so it can be put back later. It used to be deleted.
+- Two backups made within the same second no longer clash.
+
+## Other
+- The home page says when FirefoxCSS-Store lists a newer version of the
+  installed theme than the one you downloaded, and one click picks it for a
+  fresh download. It uses the theme list saved by your last store visit, so
+  it needs no extra network access.
+- The install and remove pages and the Backups window say when Firefox has
+  the profile open: Firefox reads the theme only when it starts, so it needs
+  a restart to show the change. (Read from Firefox's own lock, never changed.)
+- `packaging/pyinstaller.spec` is gone; nothing used it since the Nuitka switch.
+
 # 3.0.0: PySide6 rewrite
 
 The UI moved from customtkinter to PySide6 (Qt). The theme logic moved out

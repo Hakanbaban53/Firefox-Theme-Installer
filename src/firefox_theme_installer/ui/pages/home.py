@@ -1,19 +1,34 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+import json
+from pathlib import Path
+
+from PySide6.QtCore import QDate, QLocale, Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ...core import autoconfig
+from ...core.backups import backup_folders
 from ...core.cache import human_size
-from ...core.catalog import Theme
+from ...core.catalog import Theme, ThemeCatalog
 from ...core.downloader import ThemeDownloader, ThemeFiles
 from ...core.installer import detect_installed_theme
 from ...core.profiles import find_default_profile
 from ..actions import choose_import, export_installed, import_from
+from ..dialogs.backups import BackupsDialog
 from ..dialogs.theme_picker import ThemePickerDialog
 from ..widgets import StateLine, Toggle, button, card, divider, icon_tile, label, soft_shadow
 from . import Page
+
+
+def newer_in_cached_list(catalog_file: Path, theme: Theme, installed_at) -> Theme | None:
+    """Look in the theme list saved by the last visit to the store (no
+    download here; the list refreshes when the store is opened)."""
+    try:
+        catalog = ThemeCatalog.from_json(json.loads(Path(catalog_file).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return None
+    return catalog.newer_version(theme, installed_at)
 
 
 def fetch_theme(platform, theme: Theme, clean: bool, report):
@@ -147,7 +162,15 @@ class HomePage(Page):
         col2.addWidget(label(tr.caps("installed.title"), "Eyebrow"))
         self.current = label("", "CardTitle", wrap=True)
         col2.addWidget(self.current)
+        # the store lists a newer version of the installed theme
+        self.update_link = button(tr("home.update_available"), "sparkles", "link")
+        self.update_link.clicked.connect(self._use_update)
+        self.update_link.hide()
+        col2.addWidget(self.update_link, 0, Qt.AlignLeft)
         cl.addLayout(col2, 1)
+        self.backups_button = button("", "history", "icon", tr("backups.open_tip"))
+        self.backups_button.clicked.connect(self._open_backups)
+        cl.addWidget(self.backups_button, 0, Qt.AlignVCenter)
         self.export_button = button("", "upload", "icon", tr("export.tip"))
         self.export_button.clicked.connect(self._export_current)
         cl.addWidget(self.export_button, 0, Qt.AlignVCenter)
@@ -167,10 +190,29 @@ class HomePage(Page):
         self.profile = find_default_profile(self.ctx.platform)
         state = detect_installed_theme(self.profile)
         self.export_button.setVisible(state.state != "none")
+        self.backups_button.setVisible(bool(self.profile) and bool(backup_folders(self.profile)))
+        self.update = None
         if state.state == "known":
             self.current.setText(state.theme.title)
+            self.update = newer_in_cached_list(self.ctx.platform.catalog_file, state.theme, state.installed_at)
         else:
             self.current.setText(tr("installed.unknown" if state.state == "unknown" else "installed.none"))
+        if self.update is not None and self.update.updated_date:
+            d = self.update.updated_date
+            date = QLocale(tr.lang).toString(QDate(d.year, d.month, d.day), QLocale.ShortFormat)
+            self.update_link.setToolTip(tr("home.update_tip", date=date))
+        self.update_link.setVisible(self.update is not None)
+
+    def _open_backups(self):
+        if self.profile:
+            BackupsDialog(self.ctx, self.profile, self, on_change=self.refresh_current).exec()
+
+    def _use_update(self):
+        """Select the store's newer version and download it fresh."""
+        if self.update is None:
+            return
+        self.set_theme(self.update)
+        self.clean_box.setChecked(True)
 
     def select_theme(self):
         dialog = ThemePickerDialog(self.ctx, self)

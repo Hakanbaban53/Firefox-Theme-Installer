@@ -3,16 +3,18 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from ...core.backups import backup_folders
 from ...core.catalog import Theme
 from ...core.downloader import ThemeFiles
 from ...core.installer import detect_installed_theme
 from ...core.platform import find_app_dir, find_firefox_executable
 from ...core.preview import PreviewSession
-from ...core.profiles import all_profiles, find_default_profile
+from ...core.profiles import all_profiles, find_default_profile, profile_in_use
 from .. import icons, style
 from ..actions import export_installed, open_folder
+from ..dialogs.backups import BackupsDialog
 from ..dialogs.theme_detail import ThemeDetailDialog
-from ..widgets import FolderInputs, Toggle, button, card, icon_color, icon_tile, info, label
+from ..widgets import FolderInputs, Toggle, button, card, icon_color, icon_tile, info, label, notice
 from . import Page
 
 
@@ -46,7 +48,9 @@ class InstalledThemeCard(QWidget):
         self.folder.clicked.connect(lambda: open_folder(self.profile / "chrome"))
         self.export = button("", "upload", "icon", ctx.tr("export.tip"))
         self.export.clicked.connect(lambda: export_installed(ctx, self.page, self.profile))
-        for b in (self.details, self.folder, self.export):
+        self.backups = button("", "history", "secondary", ctx.tr("backups.open_tip"))
+        self.backups.clicked.connect(self.open_backups)
+        for b in (self.details, self.backups, self.folder, self.export):
             lay.addWidget(b, 0, Qt.AlignVCenter)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -59,12 +63,20 @@ class InstalledThemeCard(QWidget):
         self.profile = profile
         self.folder.setVisible(state.state != "none")
         self.export.setVisible(state.state != "none")
+        count = len(backup_folders(profile)) if profile else 0
+        self.backups.setText("\u2002" + tr("backups.button", count=count))
+        self.backups.setVisible(bool(profile and profile.is_dir()) and (count > 0 or state.state != "none"))
         if state.state == "known":
             self.label.setText(state.theme.title)
             self.details.show()
         else:
             self.label.setText(tr("installed.unknown" if state.state == "unknown" else "installed.none"))
             self.details.hide()
+
+
+    def open_backups(self):
+        if self.profile:
+            BackupsDialog(self.ctx, self.profile, self.page, on_change=self.page.profile_changed).exec()
 
 
 class FolderPage(Page):
@@ -81,6 +93,10 @@ class FolderPage(Page):
         self.inputs = FolderInputs(ctx, find_default_profile(platform), find_app_dir(platform), self.with_csl,
                                    profiles=all_profiles(platform))
         self.layout_.addWidget(self.inputs)
+        # Firefox reads the theme when it starts; say so when it's open
+        self.firefox_open = notice(ctx.tr("firefox_open.restart"))
+        self.firefox_open.hide()
+        self.layout_.addWidget(self.firefox_open)
         self.installed = InstalledThemeCard(ctx, self)
         self.middle = QVBoxLayout()
         self.middle.setSpacing(12)
@@ -89,7 +105,13 @@ class FolderPage(Page):
         self.inputs.changed.connect(self._inputs_changed)
 
     def _inputs_changed(self):
-        self.installed.refresh(self.inputs.profile())
+        self.profile_changed()
+
+    def profile_changed(self):
+        """The profile field changed, or something changed in the profile."""
+        profile = self.inputs.profile()
+        self.installed.refresh(profile)
+        self.firefox_open.setVisible(bool(profile) and profile_in_use(profile))
         self.update_buttons()
 
     def update_buttons(self):
@@ -203,6 +225,10 @@ class RemovePage(FolderPage):
         self.csl_remove = Toggle(tr("remove.keep_csl"))
         self.csl_remove.setChecked(True)
         lay.itemAt(1).layout().addWidget(self.csl_remove)
+        # the removed theme can be put back from Backups
+        self.keep_backup = Toggle(tr("remove.keep_backup"))
+        self.keep_backup.setChecked(ctx.settings.get("backup_chrome"))
+        lay.itemAt(1).layout().addWidget(self.keep_backup)
         self.middle.addWidget(frame, 1)
         self.layout_.addStretch()
 
@@ -222,4 +248,5 @@ class RemovePage(FolderPage):
         self.window_.show_page(
             "status", mode="remove", profile=self.inputs.profile(),
             app_dir=self.inputs.app_dir(), remove_csl=self.csl_remove.isChecked(),
+            keep_backup=self.keep_backup.isChecked(),
         )

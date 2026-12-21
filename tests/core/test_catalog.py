@@ -191,3 +191,25 @@ def test_theme_survives_its_own_round_trip():
 def test_bad_slug_gets_no_store_link():
     theme = Theme.from_dict({"title": "x", "repository": "https://github.com/a/x", "slug": "../../evil"})
     assert theme.store_page is None
+
+
+def test_newer_version_in_the_store():
+    from datetime import datetime, timezone
+
+    from firefox_theme_installer.core.catalog import Theme, ThemeCatalog
+
+    store = ThemeCatalog([
+        Theme("ShyFox", "https://github.com/Naezr/ShyFox", slug="shyfox", updated="2026-12-10T00:00:00Z"),
+        Theme("Other", "https://github.com/a/other", updated="2026-12-01T00:00:00Z"),
+    ])
+    # downloaded when the store said Dec 1: a newer push since
+    old = Theme("ShyFox", "https://github.com/Naezr/ShyFox", slug="shyfox", updated="2026-12-01T00:00:00Z")
+    assert store.newer_version(old).title == "ShyFox"
+    same = Theme("ShyFox", "https://github.com/Naezr/ShyFox", slug="shyfox", updated="2026-12-10T00:00:00Z")
+    assert store.newer_version(same) is None
+    # installed by an older app version (no date kept): compare with the install time
+    bare = Theme("Renamed", "https://github.com/Naezr/ShyFox.git/")
+    assert store.newer_version(bare, datetime(2026, 12, 5, tzinfo=timezone.utc)).slug == "shyfox"
+    assert store.newer_version(bare, datetime(2026, 12, 20, tzinfo=timezone.utc)) is None
+    assert store.newer_version(bare) is None
+    assert store.newer_version(Theme("Mine", "https://github.com/me/mine"), datetime(2020, 1, 1)) is None

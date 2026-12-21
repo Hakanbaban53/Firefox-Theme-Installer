@@ -3,61 +3,27 @@
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .autoconfig import APP_TARGETS, PROFILE_FILE
+from .backups import PREFS_FILE, new_backup_path, prune
 from .catalog import Theme
 from .downloader import is_junk
 from .fileops import Plan
+from .prefs import (  # noqa: F401  (re-exported: archive, preview and tests import them from here)
+    BLOCK_END,
+    BLOCK_START,
+    ESSENTIAL_PREFS,
+    merge_user_js,
+    parse_prefs,
+    pref_lines,
+    strip_block,
+)
 
 SELECTED_THEME_FILE = "selected_theme_data.json"
 USER_JS_BACKUP = "user.js.fti-backup"
-BLOCK_START = "// >>> Firefox Theme Installer >>>"
-BLOCK_END = "// <<< Firefox Theme Installer <<<"
-
-# Without this pref Firefox ignores userChrome.css entirely.
-ESSENTIAL_PREFS = [
-    'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);',
-    'user_pref("svg.context-properties.content.enabled", true);',
-]
-
-_PREF_RE = re.compile(r'^\s*user_pref\(\s*"([^"]+)"\s*,\s*(.+?)\s*\)\s*;', re.M)
-
-
-def parse_prefs(text: str) -> dict[str, str]:
-    """{pref name: raw value} for every user_pref line; last one wins."""
-    return {m.group(1): m.group(2) for m in _PREF_RE.finditer(text or "")}
-
-
-def pref_lines(text: str) -> list[str]:
-    return [f'user_pref("{k}", {v});' for k, v in parse_prefs(text).items()]
-
-
-def strip_block(text: str) -> str:
-    """Remove the block this app added to user.js earlier."""
-    pattern = re.compile(re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?", re.S)
-    return pattern.sub("", text or "")
-
-
-def merge_user_js(existing: str, prefs: list[str]) -> str:
-    """Keep the user's own user.js and append (or refresh) our block with the
-    prefs the theme needs. The old app overwrote user.js instead."""
-    base = strip_block(existing or "")
-    current = parse_prefs(base)
-    wanted = {}
-    for line in prefs:
-        for name, value in parse_prefs(line).items():
-            if current.get(name) != value:
-                wanted[name] = value
-    if not wanted:
-        return base
-    block = [BLOCK_START] + [f'user_pref("{k}", {v});' for k, v in wanted.items()] + [BLOCK_END]
-    if base and not base.endswith("\n"):
-        base += "\n"
-    return base + "\n".join(block) + "\n"
 
 
 @dataclass(frozen=True)
@@ -70,12 +36,7 @@ class InstallOptions:
     theme: Theme | None = None
     theme_user_js: Path | None = None
     backup_existing: bool = True
-    keep_backups: int = 0  # 0 = keep every chrome.backup-* folder
-
-
-def list_backups(profile_dir: Path) -> list[Path]:
-    """chrome.backup-* folders, oldest first (names hold the date)."""
-    return sorted(p for p in Path(profile_dir).glob("chrome.backup-*") if p.is_dir())
+    keep_backups: int = 0  # 0 = keep every chrome.backup-* folder (pinned ones are always kept)
 
 
 def collect_prefs(opts: InstallOptions) -> list[str]:
@@ -99,12 +60,8 @@ def build_install_plan(opts: InstallOptions, now: datetime | None = None) -> Pla
     #    remove it when backups are turned off in Settings.
     if chrome.exists():
         if opts.backup_existing:
-            stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
-            plan.move(chrome, profile / f"chrome.backup-{stamp}")
-            if opts.keep_backups > 0:
-                old = list_backups(profile)
-                for extra in old[: max(0, len(old) - (opts.keep_backups - 1))]:
-                    plan.remove(extra)
+            prune(plan, profile, opts.keep_backups)
+            plan.move(chrome, new_backup_path(profile, now))
         else:
             plan.remove(chrome)
     plan.mkdir(chrome)
@@ -123,7 +80,10 @@ def build_install_plan(opts: InstallOptions, now: datetime | None = None) -> Pla
     existing = user_js.read_text(encoding="utf-8", errors="replace") if user_js.is_file() else ""
     if user_js.is_file() and not (profile / USER_JS_BACKUP).exists() and BLOCK_START not in existing:
         plan.copy_file(user_js, profile / USER_JS_BACKUP)
-    plan.write_text(user_js, merge_user_js(existing, collect_prefs(opts)))
+    prefs = collect_prefs(opts)
+    plan.write_text(user_js, merge_user_js(existing, prefs))
+    # kept with the theme, so restoring it from a backup can set them again
+    plan.write_text(chrome / PREFS_FILE, "\n".join(prefs) + "\n")
 
     # 4. Remember which theme is installed.
     if opts.theme is not None:
@@ -138,12 +98,17 @@ def build_install_plan(opts: InstallOptions, now: datetime | None = None) -> Pla
     return plan
 
 
-def build_remove_plan(profile_dir: Path, app_dir: Path | None = None, remove_script_loader: bool = True) -> Plan:
+def build_remove_plan(profile_dir: Path, app_dir: Path | None = None, remove_script_loader: bool = True,
+                      keep_backup: bool = False, keep_backups: int = 0, now: datetime | None = None) -> Plan:
     plan = Plan()
     profile = Path(profile_dir)
     chrome = profile / "chrome"
     if chrome.exists():
-        plan.remove(chrome)
+        if keep_backup:  # can be put back from Backups later
+            prune(plan, profile, keep_backups)
+            plan.move(chrome, new_backup_path(profile, now))
+        else:
+            plan.remove(chrome)
 
     # Take out only the block we added. Lines the user wrote (before or after
     # the install) stay. The old app deleted user.js entirely.
@@ -171,6 +136,7 @@ def build_remove_plan(profile_dir: Path, app_dir: Path | None = None, remove_scr
 class InstalledTheme:
     state: str  # "none" | "unknown" | "known"
     theme: Theme | None = None
+    installed_at: datetime | None = None  # when this app installed it (UTC)
 
 
 def detect_installed_theme(profile_dir: Path | None) -> InstalledTheme:
@@ -184,7 +150,11 @@ def detect_installed_theme(profile_dir: Path | None) -> InstalledTheme:
         except (OSError, ValueError):
             theme = None
         if theme:
-            return InstalledTheme("known", theme)
+            try:
+                when = datetime.fromtimestamp(data_file.stat().st_mtime, timezone.utc)
+            except OSError:
+                when = None
+            return InstalledTheme("known", theme, when)
     if (chrome / "userChrome.css").is_file() or (chrome / "userContent.css").is_file():
         return InstalledTheme("unknown")
     return InstalledTheme("none")

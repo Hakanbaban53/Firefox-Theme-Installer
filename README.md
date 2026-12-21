@@ -7,11 +7,18 @@
 
 ## Key features
 
-* Windows, Linux and macOS
+* Windows (x64 and ARM64), Linux (x86_64 and ARM64) and macOS
 * Browse the [FirefoxCSS-Store](https://firefoxcss-store.github.io) catalog: search, tag filter, sorting, paging, screenshots
 * Custom themes from GitHub, GitLab, Codeberg and git.gay URLs
 * Preview a theme in a throwaway Firefox profile before installing
 * Optional Custom Script Loader (fx-autoconfig) for themes that use `.uc.js` scripts
+* Theme backups: every install (and, if you like, every removal) keeps the
+  old `chrome` folder. The Backups window lists them with the theme's name,
+  date and size, puts one back (the current theme becomes a backup, so you
+  can switch back), backs up the current theme on demand, keeps chosen
+  backups safe from the "Backups to keep" limit, and deletes the rest
+* Tells you when the store has a newer version of your installed theme, and
+  when Firefox has the profile open (it reads the theme only when it starts)
 * Export the installed theme to a zip and import it again on another computer
   or profile. Drop a zip on the window, or open one with the app, to import it
 * Settings page: light, dark or system look, language, backups of the old
@@ -45,7 +52,7 @@ QT_QPA_PLATFORM=offscreen pytest      # Windows PowerShell: $env:QT_QPA_PLATFORM
 The core tests need no network and no Firefox: downloads are faked and every
 file operation happens in a temporary folder. The UI tests build the real
 windows offscreen and drive an install, a removal, the settings and an
-import end to end. 137 tests in total.
+import end to end. 156 tests in total.
 
 ```bash
 ruff check src tests tools            # lint, settings in pyproject.toml
@@ -87,7 +94,9 @@ installing:
 |---|---|---|
 | Windows | `Firefox-Theme-Installer-<version>-Windows-Setup.exe` | `...-Windows-Portable.zip` |
 | macOS (Apple Silicon) | `...-macOS-arm64.dmg` | `...-macOS-arm64.zip` |
+| Windows on ARM | `...-Windows-ARM64-Setup.exe` | `...-Windows-ARM64-Portable.zip` |
 | Debian, Ubuntu, Mint | `firefox-theme-installer_<version>_amd64.deb` | `...-Linux-x86_64-Portable.tar.gz` |
+| Linux on ARM64 (Ubuntu 24.04, Debian 13 or newer) | `firefox-theme-installer_<version>_arm64.deb` | `...-Linux-aarch64-Portable.tar.gz` |
 | Arch, Manjaro | `firefox-theme-installer-<version>-1-any.pkg.tar.zst` or the AUR | the portable tar.gz |
 
 **Portable mode:** when a folder named `portable-data` sits next to the app
@@ -189,7 +198,7 @@ src/firefox_theme_installer/
 packaging/           Linux desktop entry + AppStream data,
                      Arch PKGBUILD, Windows Inno Setup script
 tests/core/          pytest, one file per core module
-tests/ui/            offscreen UI tests (flows, settings page)
+tests/ui/            offscreen UI tests (flows, settings page, backups)
 tools/build.py       builds the release files for this system
 tools/screenshots.py offscreen screenshots
 ```

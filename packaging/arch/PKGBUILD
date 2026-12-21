@@ -7,7 +7,7 @@
 # Local test build from a checkout:  python tools/build.py arch
 
 pkgname=firefox-theme-installer
-pkgver=3.0.0
+pkgver=3.0.1
 pkgrel=1
 pkgdesc="Install, preview and remove userChrome.css themes for Firefox"
 arch=('any')

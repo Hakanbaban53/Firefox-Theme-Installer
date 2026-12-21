@@ -20,9 +20,11 @@
    |---|---|
    | `Firefox-Theme-Installer-<v>-Windows-Setup.exe` | Inno Setup installer (per user or for everyone), installs the one `.exe` |
    | `Firefox-Theme-Installer-<v>-Windows-Portable.zip` | the one `.exe` + `portable-data/` folder |
+   | `...-Windows-ARM64-Setup.exe` / `...-Windows-ARM64-Portable.zip` | the same for Windows on ARM |
    | `Firefox-Theme-Installer-<v>-macOS-arm64.dmg` / `.zip` | the `.app`, as a disk image and zipped |
    | `firefox-theme-installer_<v>_amd64.deb` | the one program as `/usr/bin/firefox-theme-installer`, plus a menu entry |
    | `Firefox-Theme-Installer-<v>-Linux-x86_64-Portable.tar.gz` | the one program + `portable-data/` folder |
+   | `firefox-theme-installer_<v>_arm64.deb`, `...-Linux-aarch64-Portable.tar.gz` | the same for ARM64 Linux (glibc 2.39+) |
    | `firefox-theme-installer-<v>-1-any.pkg.tar.zst` | Arch package (uses the system's pyside6) |
    | `firefox_theme_installer-<v>.tar.gz`, `.whl` | Python source release and wheel |
    | `aur-PKGBUILD`, `aur-SRCINFO` | ready for the AUR, checksum filled in |
@@ -61,6 +63,13 @@ The single file unpacks itself on its first start into the user's cache,
 `%LOCALAPPDATA%` on Windows), and later starts reuse that folder, checking
 each file against the build. After an update the app deletes the folders of
 older versions; the Windows uninstaller deletes them too.
+
+Nuitka compiles for the CPU it runs on, so each architecture gets its own
+runner: `ubuntu-22.04` and `ubuntu-24.04-arm` for Linux, `windows-latest`
+and `windows-11-arm` for Windows (`build.yml`, the `plan` job). The ARM Linux
+build needs Ubuntu 24.04 because PySide6's ARM wheels need glibc 2.39, so it
+runs on Linux systems at least that new. The x86_64 one is built on 22.04 and
+runs on older systems too.
 
 The Arch package is the exception: it runs on the system's Python and
 `pyside6` packages, which is what Arch users expect and keeps it a few

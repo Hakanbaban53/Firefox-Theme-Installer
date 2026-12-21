@@ -5,8 +5,9 @@ name: Build and Release
 # through ci.yml. Nuitka compiles the app into one program file (one .app on
 # macOS), and each system gets an installer and a portable build of it:
 #
-#   Linux    .deb + portable tar.gz, and an Arch package (+ AUR PKGBUILD/.SRCINFO)
-#   Windows  Setup.exe + portable zip
+#   Linux    .deb + portable tar.gz (x86_64 and ARM64), and an Arch package
+#            (+ AUR PKGBUILD/.SRCINFO)
+#   Windows  Setup.exe + portable zip (x64 and ARM64)
 #   macOS    .dmg + zipped .app (Apple Silicon)
 #
 # Tags: V1.2.3 builds everything; VL1.2.3, VW1.2.3, VM1.2.3 build only Linux,
@@ -43,8 +44,9 @@ jobs:
         shell: bash
         run: |
           ref="${GITHUB_REF#refs/tags/}"
-          linux='{"os":"ubuntu-22.04","name":"linux"}'
-          windows='{"os":"windows-latest","name":"windows"}'
+          # ARM64: PySide6's ARM Linux wheels need glibc 2.39, hence Ubuntu 24.04 there
+          linux='{"os":"ubuntu-22.04","name":"linux"},{"os":"ubuntu-24.04-arm","name":"linux-arm64"}'
+          windows='{"os":"windows-latest","name":"windows"},{"os":"windows-11-arm","name":"windows-arm64"}'
           macos='{"os":"macos-latest","name":"macos"}'
           if [[ "$GITHUB_REF" != refs/tags/* ]]; then list="$linux,$windows,$macos"
           elif [[ "$ref" =~ ^[vV][lL][0-9]+\. ]]; then list="$linux"
@@ -179,8 +181,10 @@ jobs:
             echo "| System | Install it | Run it without installing |"
             echo "|---|---|---|"
             echo "| Windows | \`...-Windows-Setup.exe\` | \`...-Windows-Portable.zip\` (settings stay in its portable-data folder) |"
+            echo "| Windows on ARM | \`...-Windows-ARM64-Setup.exe\` | \`...-Windows-ARM64-Portable.zip\` |"
             echo "| macOS (Apple Silicon) | \`...-macOS-arm64.dmg\` | \`...-macOS-arm64.zip\` |"
             echo "| Debian, Ubuntu, Mint | \`firefox-theme-installer_..._amd64.deb\` | \`...-Linux-x86_64-Portable.tar.gz\` |"
+            echo "| Linux on ARM64 (glibc 2.39+: Ubuntu 24.04, Debian 13 and newer) | \`firefox-theme-installer_..._arm64.deb\` | \`...-Linux-aarch64-Portable.tar.gz\` |"
             echo "| Arch, Manjaro, EndeavourOS | \`firefox-theme-installer-...-any.pkg.tar.zst\` (\`sudo pacman -U\`) | the portable tar.gz |"
             echo
             echo "Each download is a single program (on macOS a single .app). Its first start unpacks it into your cache folder once; later starts reuse that."

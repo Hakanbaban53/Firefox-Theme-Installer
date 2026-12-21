@@ -199,6 +199,35 @@ class ThemeCatalog:
     def get(self, title: str) -> Theme | None:
         return self._by_title.get(title)
 
+    def find(self, theme: Theme) -> Theme | None:
+        """The store's entry for a theme: same slug, else same repository,
+        else same title."""
+        if theme.slug:
+            for t in self.themes:
+                if t.slug == theme.slug:
+                    return t
+        repo = normalize_repo_url(theme.link) if theme.link else ""
+        if repo:
+            for t in self.themes:
+                if t.link and normalize_repo_url(t.link) == repo:
+                    return t
+        return self.get(theme.title)
+
+    def newer_version(self, installed: Theme, installed_at: datetime | None = None) -> Theme | None:
+        """The store's entry when its repository changed after the installed
+        copy: later than the date the store showed when it was downloaded,
+        or, for themes installed by older versions of the app, later than
+        the install itself."""
+        entry = self.find(installed)
+        if entry is None or entry.updated_date is None:
+            return None
+        since = installed.updated_date or installed_at
+        if since is None:
+            return None
+        if since.tzinfo is None:
+            since = since.astimezone(timezone.utc)
+        return entry if entry.updated_date > since else None
+
     def all_tags(self) -> list[str]:
         return sorted({tag for t in self.themes for tag in t.tags}, key=str.lower)
 

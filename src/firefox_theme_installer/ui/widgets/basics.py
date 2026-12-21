@@ -14,7 +14,7 @@ from ..context import AppContext
 
 def icon_color(kind: str) -> str:
     T = style.T
-    return {"primary": "#FFFFFF", "danger": T.DANGER, "ghost": T.MUTED}.get(kind, T.TEXT)
+    return {"primary": "#FFFFFF", "danger": T.DANGER, "ghost": T.MUTED, "link": T.LINK}.get(kind, T.TEXT)
 
 
 # basic building blocks ---------------------------------------------------
@@ -95,6 +95,21 @@ def link_label(text: str, links: dict[str, tuple[str, str]], name: str | None = 
     lbl.setOpenExternalLinks(True)
     lbl.setTextInteractionFlags(Qt.TextBrowserInteraction)
     return lbl
+
+
+def notice(text: str, icon: str = "alert") -> QFrame:
+    """A yellow note with an icon: something to know, not an error."""
+    frame = QFrame()
+    frame.setObjectName("Notice")
+    lay = QHBoxLayout(frame)
+    lay.setContentsMargins(12, 8, 12, 8)
+    lay.setSpacing(10)
+    ic = QLabel()
+    ic.setPixmap(icons.pixmap(icon, style.T.WARNING, 18))
+    lay.addWidget(ic, 0, Qt.AlignTop)
+    frame.text = label(text, wrap=True)
+    lay.addWidget(frame.text, 1)
+    return frame
 
 
 def icon_tile(name: str, size: int = 48, gradient: bool = True) -> QFrame:

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -154,3 +155,32 @@ def test_data_dir_moves_every_app_folder(tmp_path):
     assert info.settings_file == tmp_path / "data" / "settings.json"
     assert info.themes_dir == tmp_path / "data" / "themes"
     assert not get_platform("windows", env={}, home=tmp_path).portable
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the lock link and .parentlock are Linux and macOS")
+def test_profile_in_use(tmp_path):
+    import subprocess
+    import sys
+
+    from firefox_theme_installer.core.profiles import profile_in_use
+
+    assert not profile_in_use(tmp_path) and not profile_in_use(None)
+    (tmp_path / "lock").symlink_to("127.0.1.1:+999999999")  # left by a crash: no such process
+    assert not profile_in_use(tmp_path)
+    (tmp_path / "lock").unlink()
+    (tmp_path / "lock").symlink_to(f"127.0.1.1:+{os.getpid()}")
+    assert profile_in_use(tmp_path)
+    (tmp_path / "lock").unlink()
+    # another process holding the lock on .parentlock, as Firefox does
+    lock = tmp_path / ".parentlock"
+    lock.write_text("")
+    holder = subprocess.Popen(
+        [sys.executable, "-c", "import fcntl,sys,time; f=open(sys.argv[1],'r+'); fcntl.lockf(f, fcntl.LOCK_EX); "
+         "print('ok', flush=True); time.sleep(30)", str(lock)], stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout.readline().strip() == "ok"
+        assert profile_in_use(tmp_path)
+    finally:
+        holder.kill()
+        holder.wait()
+    assert not profile_in_use(tmp_path)
