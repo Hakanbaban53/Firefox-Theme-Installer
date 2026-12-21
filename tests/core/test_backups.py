@@ -17,7 +17,8 @@ from firefox_theme_installer.core.backups import (
 )
 from firefox_theme_installer.core.catalog import Theme
 from firefox_theme_installer.core.fileops import Executor
-from firefox_theme_installer.core.installer import BLOCK_START, InstallOptions, build_install_plan, build_remove_plan
+from firefox_theme_installer.core.installer import InstallOptions, build_install_plan, build_remove_plan
+from firefox_theme_installer.core.prefs import BLOCK_START
 
 
 def chrome_with(folder, css, theme=None):

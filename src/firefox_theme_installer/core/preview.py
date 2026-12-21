@@ -13,7 +13,7 @@ from pathlib import Path
 from .autoconfig import APP_TARGETS
 from .downloader import is_junk
 from .fileops import Executor, LogCallback, Plan
-from .installer import ESSENTIAL_PREFS, merge_user_js, pref_lines
+from .prefs import ESSENTIAL_PREFS, merge_user_js, pref_lines
 
 
 class PreviewError(RuntimeError):

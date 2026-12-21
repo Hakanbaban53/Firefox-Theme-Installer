@@ -22,7 +22,8 @@ from pathlib import Path
 
 from .catalog import Theme
 from .downloader import ThemeError, ThemeFiles, find_theme_files, is_junk, safe_extract, sanitize_name
-from .installer import BLOCK_END, BLOCK_START, SELECTED_THEME_FILE, pref_lines
+from .installer import SELECTED_THEME_FILE
+from .prefs import BLOCK_END, BLOCK_START, pref_lines
 
 FORMAT = "firefox-theme-installer/theme"
 FORMAT_VERSION = 1

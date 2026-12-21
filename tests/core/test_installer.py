@@ -8,15 +8,12 @@ from firefox_theme_installer.core.backups import backup_folders as list_backups
 from firefox_theme_installer.core.catalog import Theme
 from firefox_theme_installer.core.fileops import Executor, Plan, posix_script, windows_script
 from firefox_theme_installer.core.installer import (
-    BLOCK_START,
     InstallOptions,
     build_install_plan,
     build_remove_plan,
     detect_installed_theme,
-    merge_user_js,
-    parse_prefs,
-    strip_block,
 )
+from firefox_theme_installer.core.prefs import BLOCK_START, merge_user_js, parse_prefs, strip_block
 
 STYLES = 'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);'
 

@@ -12,15 +12,7 @@ from .backups import PREFS_FILE, new_backup_path, prune
 from .catalog import Theme
 from .downloader import is_junk
 from .fileops import Plan
-from .prefs import (  # noqa: F401  (re-exported: archive, preview and tests import them from here)
-    BLOCK_END,
-    BLOCK_START,
-    ESSENTIAL_PREFS,
-    merge_user_js,
-    parse_prefs,
-    pref_lines,
-    strip_block,
-)
+from .prefs import BLOCK_START, ESSENTIAL_PREFS, merge_user_js, pref_lines, strip_block
 
 SELECTED_THEME_FILE = "selected_theme_data.json"
 USER_JS_BACKUP = "user.js.fti-backup"

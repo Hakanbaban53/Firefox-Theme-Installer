@@ -2,7 +2,7 @@
 import json
 import time
 
-from firefox_theme_installer.core.installer import BLOCK_END, BLOCK_START
+from firefox_theme_installer.core.prefs import BLOCK_END, BLOCK_START
 
 
 def wait(qapp, cond, timeout=10):
