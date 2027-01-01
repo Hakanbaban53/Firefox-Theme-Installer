@@ -191,7 +191,7 @@ jobs:
             echo "The builds are not signed, so Windows SmartScreen and macOS Gatekeeper ask before the first start."
             echo "Checksums are in \`SHA256SUMS.txt\`."
           } > notes.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           name: Release ${{ github.ref_name }}
           body_path: notes.md
